@@ -95,3 +95,19 @@ kapsam_tolerans_gun = 7              # Seri, üyelik dönemini bu kadar gün eks
 isinma_bar = 80                      # Ichimoku: 52 (Senkou B) + 26 (kaydırma) = 78 -> 80
 sicrama_esik = 0.40                  # Düzeltilmiş seride |günlük getiri| >= %40 -> işaretle
 max_eksik_seans_orani = 0.01         # Seri aralığındaki seansların %1'inden fazlası eksikse uyar
+
+[ichimoku]
+# Faz 2, Adım 1 — Klasik Hosoda parametreleri (değişiklikleri optimizasyon turu sayılır)
+tenkan = 9
+kijun = 26
+senkou_b = 52
+kaydirma = 25                        # ADR-018: TradingView sözleşmesi (grafikte "26", fiilen 25 bar)
+
+[destek]
+# Faz 2, Adım 3 — Ders kitabı değerleri (ADR-017). DEĞİŞTİRMEK = yeni deneme (Deneme Günlüğü'ne yaz)
+atr = 14                  # Wilder ATR (RMA)
+dmi = 14                  # +DI / -DI uzunluğu
+adx_yumusatma = 14        # ADX yumuşatması
+hacim_ort = 20            # hacim oranı paydası: önceki 20 günün ortalaması
+sma_uzun = 200            # uzun vadeli trend ortalaması (hisse ve SPY rejimi)
+rg_pencere = 63           # göreceli güç penceresi (~3 ay)
