@@ -70,3 +70,18 @@ likidite_penceresi_gun = 60          # Geçmiş 60 günün medyan dolar hacmi (s
 min_medyan_dolar_hacim_usd = 20_000_000
 max_hisse = 300                      # Filtreyi geçenlerden dolar hacmine göre ilk 300
 veri_tazelik_uyari_gun = 60          # Üyelik verisi bu kadar eskiyse uyar
+
+[veri]
+# Faz 1, Adım 2 — Fiyat verisi indirme (ADR-012)
+baslangic = "2016-01-01"
+akis = "sip"                         # Tüm borsalar (Adım 3 testinde doğrulandı)
+# İki seri tutulur: 'raw' gerçek işlem fiyatı, 'all' bölünme+temettü düzeltmeli
+duzeltmeler = ["raw", "all"]
+grup_boyutu = 50                     # Tek istekte sorgulanan sembol sayısı
+# Karşılaştırma ve göreceli güç için: SPY + 11 sektör ETF'i (Faz 3-4'te kullanılacak)
+ek_semboller = ["SPY", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK",
+                "XLP", "XLRE", "XLU", "XLV", "XLY"]
+# Kimlik tabanlı indirme (ADR-013): her üyelik dönemi, o dönemin son gününe ait
+# 'asof' tarihiyle sorgulanır -> sembolü O TARİHTE kullanan şirketin serisi gelir.
+# Böylece isim değişiklikleri ve sembol yeniden kullanımı otomatik çözülür.
+kapsam_tolerans_gun = 7              # Seri, üyelik dönemini bu kadar gün eksik kapsayabilir

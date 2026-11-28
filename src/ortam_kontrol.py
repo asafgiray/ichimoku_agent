@@ -31,6 +31,7 @@ PAKETLER = {
     "alpaca-py": "alpaca",
     "python-dotenv": "dotenv",
     "ipykernel": "ipykernel",
+    "pyarrow": "pyarrow",
 }
 
 # Adım 3'te doldurulacak anahtarlar (şimdilik eksik olmaları normal)

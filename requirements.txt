@@ -7,3 +7,4 @@ yfinance        # yedek ücretsiz fiyat verisi
 alpaca-py       # Alpaca resmi SDK: veri + paper trading
 python-dotenv   # .env dosyasından gizli anahtarları okur
 ipykernel       # venv'i Jupyter/VS Code notebook çekirdeği yapar
+pyarrow         # Parquet dosya formatı (Faz 1, Adım 2)
