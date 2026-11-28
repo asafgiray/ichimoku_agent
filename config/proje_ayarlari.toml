@@ -55,5 +55,18 @@ yurutme_modeli = "ertesi_gun_acilis"  # Sinyal t günü kapanışında, işlem t
 dil = "python"
 fiyat_verisi_ana = "alpaca_free"     # SIP verisi, 15 dk'dan eski sorgular ücretsiz
 fiyat_verisi_yedek = "yfinance"
-calisma_ortami = "vps"               # Sağlayıcı Adım 2-3'te seçilecek
+calisma_ortami = "vps"               # Sağlayıcı Faz 5 öncesi seçilecek
 aylik_butce_tl = 2000
+
+[evren]
+# Faz 1, Adım 1 — Hisse evreni kuralları (ADR-010)
+endeks = "sp500"
+# Nokta-zamanlı (point-in-time) üyelik geçmişi, MIT lisanslı açık veri seti
+uyelik_kaynak_url = "https://raw.githubusercontent.com/fja05680/sp500/master/S%26P%20500%20Historical%20Components%20%26%20Changes%20(Updated).csv"
+baslangic = "2016-01-01"
+yeniden_dengeleme = "aylik"          # Her ayın ilk işlem günü evren yeniden hesaplanır
+min_fiyat_usd = 10                   # Kuruşluk hisseler ve aşırı yüksek spread dışarıda
+likidite_penceresi_gun = 60          # Geçmiş 60 günün medyan dolar hacmi (sadece geçmiş!)
+min_medyan_dolar_hacim_usd = 20_000_000
+max_hisse = 300                      # Filtreyi geçenlerden dolar hacmine göre ilk 300
+veri_tazelik_uyari_gun = 60          # Üyelik verisi bu kadar eskiyse uyar
