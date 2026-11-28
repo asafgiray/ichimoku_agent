@@ -70,6 +70,10 @@ likidite_penceresi_gun = 60          # Geçmiş 60 günün medyan dolar hacmi (s
 min_medyan_dolar_hacim_usd = 20_000_000
 max_hisse = 300                      # Filtreyi geçenlerden dolar hacmine göre ilk 300
 veri_tazelik_uyari_gun = 60          # Üyelik verisi bu kadar eskiyse uyar
+# Faz 1, Adım 5 (ADR-016)
+min_gecmis_orani = 0.8               # Likidite penceresinin en az %80'i dolu olmalı (60 seansta 48)
+tek_hisse_sinifi = true              # Aynı şirketin iki sınıfından sadece likit olanı
+hisse_sinifi_gruplari = [["GOOGL", "GOOG"], ["FOXA", "FOX"], ["NWSA", "NWS"], ["DISCA", "DISCK"], ["UAA", "UA"]]
 
 [veri]
 # Faz 1, Adım 2 — Fiyat verisi indirme (ADR-012)
@@ -85,3 +89,9 @@ ek_semboller = ["SPY", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK",
 # 'asof' tarihiyle sorgulanır -> sembolü O TARİHTE kullanan şirketin serisi gelir.
 # Böylece isim değişiklikleri ve sembol yeniden kullanımı otomatik çözülür.
 kapsam_tolerans_gun = 7              # Seri, üyelik dönemini bu kadar gün eksik kapsayabilir
+
+[kalite]
+# Faz 1, Adım 3 — Veri kalite kontrolü (ADR-014)
+isinma_bar = 80                      # Ichimoku: 52 (Senkou B) + 26 (kaydırma) = 78 -> 80
+sicrama_esik = 0.40                  # Düzeltilmiş seride |günlük getiri| >= %40 -> işaretle
+max_eksik_seans_orani = 0.01         # Seri aralığındaki seansların %1'inden fazlası eksikse uyar
