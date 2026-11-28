@@ -1,0 +1,59 @@
+# =====================================================================
+# PROJE AYARLARI — Tek doğruluk kaynağı (single source of truth)
+# Tüm agent'lar ve scriptler parametreleri SADECE buradan okur.
+# Bu dosyadaki [risk] ve [basari_kriteri] bölümlerini değiştirmek
+# bir "onay kapısı"dır: değişiklik Karar Günlüğü'ne (ADR) yazılmadan yapılmaz.
+# =====================================================================
+
+[profil]
+deneyim = "yok"
+islem_yonu = "long"            # Sadece alım. Açığa satış yok.
+vade_islem_gunu_min = 3        # 3 gün
+vade_islem_gunu_max = 20       # ~4 hafta (1 hafta = 5 işlem günü)
+uygulama_broker = "midas"      # Gerçek emirler manuel, Midas uygulamasından
+simulasyon_broker = "alpaca_paper"
+
+[sermaye]
+gercek_baslangic_usd = 300
+aylik_katki_usd = 60           # Başlangıç sermayesinin %20'si, her ay
+paper_sermaye_usd = 900        # Paper trading / forward test sermayesi
+
+[risk]
+# ÖNERİ — onayın gerekli (Adım 1 sonundaki soru 2)
+islem_basi_risk_yuzde = 1.0    # Stop olursa hesabın en fazla %1'i kaybedilir
+max_eszamanli_pozisyon = 3
+max_pozisyon_yuzde = 35        # Tek pozisyon hesabın en fazla %35'i
+min_pozisyon_usd = 150         # Bunun altında komisyon yükü %2'yi aşıyor
+max_emir_sayisi_pozisyon = 3   # 1 giriş + 2 kademeli çıkış (komisyon nedeniyle)
+drawdown_durdurma_yuzde = 15   # Bu düşüşte yeni işlem durur, gözden geçirme yapılır
+
+[maliyet]
+komisyon_usd_emir_basi = 1.5   # Midas: tutardan bağımsız sabit 1,5$ (doğrulandı 2026-11-28)
+slippage_yuzde_taraf_basi = 0.10  # Açılışta alış ve satışta ayrı ayrı %0,10 (temkinli)
+# Not: TL->USD çevirim farkı işlem maliyeti değil, para yatırma maliyetidir; ayrı izlenir.
+
+[basari_kriteri]
+toplam_islem_min = 1000
+hisse_sayisi_min = 150
+hisse_sayisi_max = 300
+veri_baslangic = "2016-01-01"  # Alpaca ücretsiz geçmiş veri 2016'dan başlıyor
+win_rate_min = 0.45            # Kabul bandı: %45-60
+profit_factor_min = 1.5
+expectancy_pozitif = true      # Maliyetler düşüldükten sonra
+max_iyilestirme_turu = 15      # Aşılırsa: dürüst rapor + alternatif strateji
+alternatif_plan = "Ichimoku kriteri tutturamazsa sıfırdan kendi stratejimizi geliştiririz"
+
+[zamanlama]
+piyasa_saat_dilimi = "America/New_York"
+yerel_saat_dilimi = "Europe/Istanbul"
+seans_acilis_et = "09:30"
+seans_kapanis_et = "16:00"
+sinyal_calisma_et = "17:30"    # Kapanıştan 1,5 saat sonra: veri yerleşmiş olur
+yurutme_modeli = "ertesi_gun_acilis"  # Sinyal t günü kapanışında, işlem t+1 açılışında
+
+[altyapi]
+dil = "python"
+fiyat_verisi_ana = "alpaca_free"     # SIP verisi, 15 dk'dan eski sorgular ücretsiz
+fiyat_verisi_yedek = "yfinance"
+calisma_ortami = "vps"               # Sağlayıcı Adım 2-3'te seçilecek
+aylik_butce_tl = 2000

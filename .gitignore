@@ -1,0 +1,23 @@
+# Gizli anahtarlar — ASLA Git'e girmez
+.env
+
+# Sanal ortam
+.venv/
+
+# Python önbellekleri
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Veri ve loglar büyük ve yeniden üretilebilir: Git'e girmez, klasör yapısı kalır
+data/*
+!data/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Editör / işletim sistemi
+.vscode/
+.DS_Store
+Thumbs.db

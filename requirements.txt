@@ -1,0 +1,9 @@
+# Faz 0 temel paketleri. Kurulumdan sonra tam sürümleri kilitlemek için:
+#   pip freeze > requirements-lock.txt
+pandas          # tablo verisi (fiyat serileri)
+numpy           # sayısal hesap
+matplotlib      # grafik (Ichimoku görselleştirme, Faz 2)
+yfinance        # yedek ücretsiz fiyat verisi
+alpaca-py       # Alpaca resmi SDK: veri + paper trading
+python-dotenv   # .env dosyasından gizli anahtarları okur
+ipykernel       # venv'i Jupyter/VS Code notebook çekirdeği yapar
