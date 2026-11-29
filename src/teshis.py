@@ -38,7 +38,9 @@ def teshis(t: pd.DataFrame) -> None:
     tablo("yil", "YILA GÖRE")
     sirali = k["brut_R"].sort_values(ascending=False)
     ust = max(1, int(len(k) * 0.05))
-    print(f"\nKUYRUK: en iyi %5 ({ust} işlem) brüt R'nin %{100 * sirali.head(ust).sum() / sirali.sum():.0f}'ini getiriyor"
+    pay = (f"brüt R'nin %{100 * sirali.head(ust).sum() / sirali.sum():.0f}'ini getiriyor" if sirali.sum() > 0
+           else f"toplam {sirali.head(ust).sum():+.0f} R (toplam brüt R negatif: {sirali.sum():+.0f} R)")
+    print(f"\nKUYRUK: en iyi %5 ({ust} işlem) {pay}"
           f" | R>3: {(k['R'] > 3).sum()} | en iyi {k['R'].max():.1f} R | en kötü {k['R'].min():.1f} R")
     atl = t[t["durum"] == "kucuk_pozisyon"]
     if len(atl):

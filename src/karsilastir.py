@@ -62,8 +62,9 @@ def main(etiketler: list[str]) -> None:
               f"GA alt {r['GA alt']:+.3f} -> {s['GA alt']:+.3f} [{'✓' if k2 else '✗'}] | "
               f"iyileşen yıl {iyi_yil}/{len(y)} [{'✓' if k3 else '✗'}]")
         print(f"  KABUL KURALI: {'GEÇTİ -> değişiklik kalır' if (k1 and k2 and k3) else 'GEÇMEDİ -> değişiklik geri alınır'}")
-        print(f"  Başarı kriterleri: WR %{s['kazanma %']:.1f} (>=45) | PF {s['PF']:.2f} (>=1,5) | "
-              f"beklenti {'>0 ✓' if s['beklenti R'] > 0 else '<=0 ✗'}")
+        print(f"  Başarı kriterleri (ADR-023): PF {s['PF']:.2f} (>=1,5 {'✓' if s['PF'] >= 1.5 else '✗'}) | "
+              f"net beklenti {'>0 ✓' if s['beklenti R'] > 0 else '<=0 ✗'} | "
+              f"işlem {int(s['işlem'])} (IS) | WR %{s['kazanma %']:.1f} (izlenir)")
 
 
 if __name__ == "__main__":
