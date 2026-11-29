@@ -32,6 +32,7 @@ PAKETLER = {
     "python-dotenv": "dotenv",
     "ipykernel": "ipykernel",
     "pyarrow": "pyarrow",
+    "pandas_market_calendars": "pandas_market_calendars",
 }
 
 # Adım 3'te doldurulacak anahtarlar (şimdilik eksik olmaları normal)

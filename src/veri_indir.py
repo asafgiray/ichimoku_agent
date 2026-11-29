@@ -69,10 +69,22 @@ def istek_listesi(ayar: dict, test_modu: bool) -> pd.DataFrame:
     ek = pd.DataFrame({"ticker": ayar["ek_semboller"], "asof": GUNCEL})
     istek = pd.concat([a, ek], ignore_index=True).rename(columns={"ticker": "symbol"})
     istek["kimlik"] = istek["symbol"] + "@" + istek["asof"]
+    # Düzeltme tablosundaki 'ek_donem' satırları: elle tanımlanmış ek seriler (ADR-014)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from evren import duzeltmeleri_yukle
+    d = duzeltmeleri_yukle()
+    d = d[d["islem"] == "ek_donem"]
+    istek["ek_donem"] = False
+    if len(d):
+        istek = pd.concat([istek, pd.DataFrame({
+            "symbol": d["sembol"], "asof": d["asof"], "kimlik": d["kimlik"],
+            "ilk_tarih": d["baslangic"], "son_gorulme": d["bitis"], "hala_uye": False,
+            "ek_donem": True})], ignore_index=True)
     if test_modu:
         istek = istek[istek["symbol"].isin(TEST_SEMBOLLERI)]
-    # Aynı kimlik iki kez istenmesin (ek sembol aynı zamanda evrendeyse)
-    return istek.drop_duplicates("kimlik").reset_index(drop=True)
+    # Aynı dönem iki kez yazılmasın. Aynı KİMLİĞİN farklı dönemleri (ek_donem) korunur;
+    # indirmede kimlik zaten tekilleştirilir (aşağıda gruplar oluşturulurken).
+    return istek.drop_duplicates(["kimlik", "ilk_tarih"]).reset_index(drop=True)
 
 
 def alpaca_df_donustur(df: pd.DataFrame) -> pd.DataFrame:
@@ -132,7 +144,10 @@ def kapsam_raporu(istek: pd.DataFrame, veri: pd.DataFrame, tolerans: int) -> pd.
     bas_hedef = r["ilk_tarih"].clip(lower=ilk_islem)
     r["seri_var"] = r["min"].notna()
     r["bas_kapsandi"] = r["seri_var"] & (r["min"] <= bas_hedef + tol)
-    r["son_kapsandi"] = r["seri_var"] & (r["max"] >= r["son_gorulme"] - tol)
+    # Gerçek üyelik sonu: çıkıştan önceki gün (son_gorulme sadece son değişiklik kaydıdır)
+    son_hedef = (r["cikis_tarihi"] - pd.Timedelta(days=1)).fillna(r["son_gorulme"])
+    son_hedef = son_hedef.where(~r["hala_uye"].astype(bool), veri["date"].max())
+    r["son_kapsandi"] = r["seri_var"] & (r["max"] >= son_hedef - tol)
     r["durum"] = "tam"
     r.loc[~(r["bas_kapsandi"] & r["son_kapsandi"]), "durum"] = "kismi"
     r.loc[~r["seri_var"], "durum"] = "yok"
@@ -141,6 +156,7 @@ def kapsam_raporu(istek: pd.DataFrame, veri: pd.DataFrame, tolerans: int) -> pd.
 
 def main() -> None:
     test_modu = "--test" in sys.argv
+    eksik_modu = "--eksik" in sys.argv  # sadece mevcut dosyada olmayan kimlikleri indir, ekle
     ayar = ayarlari_yukle()
     load_dotenv(PROJE_KOKU / ".env")
     anahtar, gizli = os.getenv("ALPACA_API_KEY", "").strip(), os.getenv("ALPACA_SECRET_KEY", "").strip()
@@ -149,14 +165,31 @@ def main() -> None:
     client = StockHistoricalDataClient(anahtar, gizli)
 
     istek = istek_listesi(ayar, test_modu)
+    tam_istek = istek  # kapsam raporu her zaman tüm dönemler için
+    mevcut = {}
+    if eksik_modu and not test_modu:
+        for ad in ayar["duzeltmeler"]:
+            yol = FIYAT_KLASORU / f"gunluk_{ad}.parquet"
+            if not yol.exists():
+                sys.exit(f"HATA: --eksik için önce tam indirme gerekli ({yol.name} yok).")
+            mevcut[ad] = pd.read_parquet(yol)
+        var_olan = set(mevcut["all"]["kimlik"].unique())
+        istek = istek[~istek["kimlik"].isin(var_olan)].reset_index(drop=True)
+        print(f"--eksik: mevcut dosyada {len(var_olan)} kimlik var, {len(istek)} yeni kimlik indirilecek")
+        if istek.empty:
+            sys.exit("İndirilecek yeni kimlik yok.")
     baslangic = datetime.fromisoformat(ayar["baslangic"]).replace(tzinfo=timezone.utc)
     bitis = datetime.now(timezone.utc) - timedelta(minutes=20)
     FIYAT_KLASORU.mkdir(parents=True, exist_ok=True)
     onek = "test_" if test_modu else ""
     n = ayar["grup_boyutu"]
-    gruplar = [(asof, g["symbol"].tolist()[i:i + n])
-               for asof, g in istek.groupby("asof") for i in range(0, len(g), n)]
-    print(f"{len(istek)} kimlik ({istek['symbol'].nunique()} sembol), {len(gruplar)} istek grubu, "
+    indirilecek = istek.drop_duplicates("kimlik")  # her kimlik bir kez indirilir
+    gruplar = []
+    for asof, g in indirilecek.groupby("asof"):
+        semboller = g["symbol"].unique().tolist()
+        gruplar += [(asof, semboller[i:i + n]) for i in range(0, len(semboller), n)]
+    print(f"{istek['kimlik'].nunique()} kimlik ({istek['symbol'].nunique()} sembol), "
+          f"{len(gruplar)} istek grubu, "
           f"{baslangic.date()} -> {bitis.date()}")
 
     ozet, veriler = {}, {}
@@ -169,23 +202,26 @@ def main() -> None:
             print(f"\r  [{ad}] {i}/{len(gruplar)} grup", end="", flush=True)
             time.sleep(BEKLEME_SN)
         df = pd.concat(parcalar, ignore_index=True)
+        if ad in mevcut:  # --eksik: yeni kimlikleri mevcut veriye ekle
+            df = pd.concat([mevcut[ad].astype({c: str for c in ("symbol", "asof", "kimlik")}), df],
+                           ignore_index=True)
         for c in ("symbol", "asof", "kimlik"):
             df[c] = df[c].astype("category")
         df = df.sort_values(["kimlik", "date"]).reset_index(drop=True)
         yol = FIYAT_KLASORU / f"{onek}gunluk_{ad}.parquet"
         df.to_parquet(yol, index=False)
         veriler[ad] = df
-        eksik = sorted(set(istek["kimlik"]) - set(df["kimlik"].unique()))
+        eksik = sorted(set(tam_istek["kimlik"]) - set(df["kimlik"].unique()))
         ozet[ad] = {"satir": len(df), "kimlik": int(df["kimlik"].nunique()), "eksik": eksik,
                     "boyut_mb": round(yol.stat().st_size / 1e6, 1), "sure_sn": round(time.time() - t0)}
         o = ozet[ad]
-        print(f"\n  -> {o['kimlik']}/{len(istek)} kimlik, {o['satir']:,} satır, "
+        print(f"\n  -> {o['kimlik']}/{tam_istek['kimlik'].nunique()} kimlik, {o['satir']:,} satır, "
               f"{o['boyut_mb']} MB, {o['sure_sn']} sn")
         if eksik:
             print(f"     Verisi gelmeyen ({len(eksik)}): {', '.join(eksik)}")
 
     # Gerçek survivorship kapsamı (düzeltilmiş seri üzerinden)
-    rapor = kapsam_raporu(istek, veriler["all"], ayar["kapsam_tolerans_gun"])
+    rapor = kapsam_raporu(tam_istek, veriler["all"], ayar["kapsam_tolerans_gun"])
     rapor.to_csv(FIYAT_KLASORU / f"{onek}kapsam_raporu.csv", index=False)
     print("\nÜYELİK DÖNEMİ KAPSAMI (seri, dönemin başını ve sonunu kapsıyor mu?)")
     for etiket, m in (("Hâlâ süren dönemler", rapor["hala_uye"]),

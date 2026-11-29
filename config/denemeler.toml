@@ -1,0 +1,35 @@
+# config/denemeler.toml — Deneme turları kaydı (ADR-017; en fazla 15 tur)
+# KURAL: Bir tur ÇALIŞTIRILMADAN önce buraya yazılır (hipotez dahil) ve sonradan DEĞİŞTİRİLMEZ.
+# Sonuç kötü çıksa bile tur silinmez; yeni deneme yeni tur numarası alır.
+# Filtreler: rejim_sma200, adx20   |   Çıkışlar: kijun, bulut   (src/backtest.py)
+
+[tur1]
+aciklama = "Taban çizgisi: saf Ichimoku (ADR-019)"
+filtreler = []
+cikis = "kijun"
+hipotez = "Saf sanyaku + Kijun çıkışı maliyet sonrası pozitif beklenti üretir"
+sonuc = "RED (2026-11-29): WR %29,3, PF 0,63, beklenti -0,269 R; brüt +0,131 R < maliyet 0,399 R"
+
+[tur2]
+aciklama = "Tur 1 + piyasa rejimi filtresi: yalnızca SPY > SMA200 iken giriş"
+filtreler = ["rejim_sma200"]
+cikis = "kijun"
+hipotez = """Tur 1'in kötü yılları (2016 başı, 2018, 2020, 2022) piyasa düşüşlerine denk geliyor;
+trend sinyalleri ayı piyasasında hızla bozuluyor. Filtre beklentiyi artırır ve kötü yıllardaki
+kaybı azaltır. Kabul: beklenti ve GA yukarı kayar, 7 yılın çoğunda iyileşme olur."""
+sonuc = """RED (2026-11-29): beklenti -0,269 -> -0,265 R (anlamsız), iyileşen yıl 1/7.
+Filtre yalnızca 204 işlemi eledi (çoğu 2022); 2016/2017/2021 hiç değişmedi. SMA200 gecikmeli:
+2022 Q1 düşüş işlemlerini (filtre henüz kapanmamıştı) bıraktı, 2022 Q4 toparlanma işlemlerini
+(+0,30 R) eledi. Ders: sanyaku zaten trend koşulu içeriyor (bulut üstü + chikou); kayıplar piyasa
+rejiminden değil, yükselen piyasada bile 1-14 günde bozulan sinyallerden geliyor."""
+
+[tur3]
+aciklama = "Tur 1 + trend gücü filtresi: yalnızca ADX(14) > 20 iken giriş (Tur 2 reddedildi, taban Tur 1)"
+filtreler = ["adx20"]
+cikis = "kijun"
+hipotez = """Tur 1'de işlemlerin %50'si 1-14 günde kapanıyor ve bunların kazanma oranı ~%1; Tur 2 bu
+kayıpların piyasa rejiminden değil yükselen piyasadaki yatay/kararsız hisselerden geldiğini gösterdi.
+TK kesişmesi trend yokken (ADX düşük) olursa fiyat Kijun etrafında salınır ve işlem hızla kapanır.
+ADX > 20 bu sahte kesişmeleri ayıklar: 1-14 gün dilimi küçülür, brüt beklenti artar.
+Kabul: karsilastir.py kuralı (beklenti ↑, GA alt ↑, >=5/7 yıl iyileşme), referans tur1."""
+sonuc = "bekliyor"

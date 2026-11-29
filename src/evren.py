@@ -28,6 +28,42 @@ TARIHCE_DOSYASI = VERI_KLASORU / "sp500_uyelik_tarihce.csv"
 ARALIK_DOSYASI = VERI_KLASORU / "uyelik_araliklari.csv"
 
 
+DUZELTME_DOSYASI = PROJE_KOKU / "config" / "evren_duzeltmeleri.csv"
+GECERLI_ISLEMLER = {"haric", "baslangic_kes", "bitis_kes", "ek_donem",
+                    "fiyat_carpani", "gercek_hareket"}
+
+
+def duzeltmeleri_yukle() -> pd.DataFrame:
+    """
+    Elle düzeltme tablosu (config/evren_duzeltmeleri.csv, Git'te sürümlenir).
+    islem:
+      haric         -> dönem tamamen dışarıda
+      baslangic_kes -> dönem en erken 'baslangic' tarihinde başlar
+      bitis_kes     -> dönem en geç 'bitis' tarihinde biter
+      ek_donem      -> yeni dönem: 'sembol' + 'asof' ile tanımlı seri, baslangic->bitis
+                       (kimlik mevcut bir seriyle aynı olabilir: aynı seri, ek dönem)
+      fiyat_carpani -> düzeltilmiş seride 'baslangic' tarihinden ÖNCEKİ fiyatlar 'carpan'
+                       ile çarpılır (Alpaca'nın kaçırdığı bölünme / ayrılma düzeltmesi)
+      gercek_hareket-> 'baslangic' tarihindeki şüpheli sıçrama incelendi, gerçek olay
+    Her satırda 'gerekce' ve 'kaynak' zorunlu: neden yapıldığı belgelenmeden düzeltme olmaz.
+    """
+    sutunlar = ["kimlik", "islem", "baslangic", "bitis", "sembol", "asof",
+                "carpan", "gerekce", "kaynak"]
+    if not DUZELTME_DOSYASI.exists():
+        return pd.DataFrame(columns=sutunlar)
+    d = pd.read_csv(DUZELTME_DOSYASI, parse_dates=["baslangic", "bitis"], dtype={"asof": str})
+    if "carpan" not in d.columns:
+        d["carpan"] = float("nan")
+    if d.loc[d["islem"] == "fiyat_carpani", "carpan"].isna().any():
+        sys.exit("HATA: fiyat_carpani satırlarında 'carpan' alanı dolu olmalı.")
+    hatali = set(d["islem"]) - GECERLI_ISLEMLER
+    if hatali:
+        sys.exit(f"HATA: evren_duzeltmeleri.csv içinde geçersiz islem: {hatali}")
+    if d["gerekce"].isna().any() or d["kaynak"].isna().any():
+        sys.exit("HATA: evren_duzeltmeleri.csv'de her satırın gerekce ve kaynak alanı dolu olmalı.")
+    return d
+
+
 def ayarlari_yukle() -> dict:
     with open(PROJE_KOKU / "config" / "proje_ayarlari.toml", "rb") as f:
         return tomllib.load(f)["evren"]
