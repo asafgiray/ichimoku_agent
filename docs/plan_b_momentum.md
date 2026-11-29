@@ -117,3 +117,23 @@ Bu liste genişletilirse her ekleme sonuç görülmeden yazılır; 15 tur sını
   değiştirdiği için ayrıca kullanıcı onayı ister.
 - **Tur 7 skor tanımı:** σ = günlük getirilerin std'si, r(t−251) … r(t−21) (231 getiri, momentumla aynı pencere);
   skor = mom / σ. İlk geçerli bar yine 252.
+
+## 10. Sonuç — Momentum ailesi KAPANDI (2026-11-29, ADR-028)
+
+| Tur | Değişiklik | PF | Net / işlem | Momentum − rastgele (%90 GA) |
+|---|---|---|---|---|
+| 6 | Taban | 1,41 | +%2,69 | −%0,40 [−1,85, +1,12] |
+| 7 | Oynaklık ayarlı skor | 1,39 | +%2,27 | −%0,63 [−1,99, +0,80] |
+| 8 | SPY > SMA200 rejimi | 1,10 | +%0,74 | −%0,86 [−2,35, +0,78] |
+| 9 | Stop yok | 1,73 | +%4,18 | +%0,09 [−1,97, +2,26] |
+
+Dört turun hiçbirinde PIT S&P 500 evreninde (2017–2022) momentumun seçim becerisi sıfırdan ayırt edilemedi.
+Mutlak kazanç (Tur 9) aynı tarihlerde rastgele hisse ve SPY ile aynı: piyasa riski (beta), avantaj değil.
+Testin gücü sınırlı (fark GA yarı genişliği ≈ %1,7/işlem); küçük bir avantaj olsa bile bu örneklemle kanıtlanamaz.
+Kasa açılmadı; OOS verisi kullanılmamış durumda.
+
+**Sonraki ailelere taşınan dersler:**
+1. Aylık rotasyonda −%15 felaket stop'u toparlanma öncesi satıyordu (stop'suz hâl +%1,5/işlem daha iyi).
+2. Aylık kararda SPY SMA200 rejim filtresi dip girişlerini eledi (Ichimoku Tur 2 ile aynı ders).
+3. IS örnekleminin gücü sınırlı: işlem başına ~%1,7'nin altındaki seçim avantajı görülemez.
+4. Küçük sermayede sabit komisyon (1,5 $/emir) strateji seçimini belirleyen ana kısıttır.

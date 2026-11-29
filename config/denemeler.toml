@@ -153,3 +153,10 @@ Hipotez: stop olan işlemlerin bir kısmı toparlanır; momentum - rastgele fark
 Bilinen risk: tek hissede kayıp sınırsız (ay içinde -%40..-%50 mümkün); portföyde yalnız 3 hisse.
 ONAY KAPSAMI: kullanıcı yalnız bu TESTİ onayladı; canlıda stop'suz kullanım ayrı bir risk kararıdır.
 Kabul: docs/plan_b_momentum.md §5. ADR-028: bu, momentum ailesinin son önceden listelenmiş turu; geçemezse aile kapanır."""
+sonuc = """RED (2026-11-29): 536 işlem | PF 1,73 [✓] | net +%4,18, %90 GA [+%2,09, +%6,35] [✓] | pozitif yıl 5/6 [✓] |
+momentum - rastgele +%0,09, GA [-%1,97, +%2,26] [✗]. En temiz seçim testi: aynı tarihlerde rastgele S&P hissesi
++%4,08, SPY +%4,05. Kazancın tamamı piyasa (beta); seçim becerisi sıfırdan ayırt edilemiyor. Stop'u kaldırmak
+mutlak sonucu iyileştirdi (PF 1,41 -> 1,73) çünkü stop momentum hisselerinde toparlanma öncesi satıyordu; ama bu
+avantaj momentuma değil, 'tut' kuralına ait. Sıra 1-10 yine rastgeleden kötü (-%2,5). Kayıp kuyruğu: 17 işlem
+< -%30 (en kötü -%69). Portföy 900 -> 2.530 $ (SPY 1.662) yalnız 25 işlem ve DD -%48,6: kanıt değil.
+ADR-028 GEREĞİ MOMENTUM AİLESİ KAPANDI. Kasa açılmadı (OOS 2023-2026 hiç görülmedi, ileride kullanılabilir)."""
