@@ -32,4 +32,63 @@ kayıpların piyasa rejiminden değil yükselen piyasadaki yatay/kararsız hisse
 TK kesişmesi trend yokken (ADX düşük) olursa fiyat Kijun etrafında salınır ve işlem hızla kapanır.
 ADX > 20 bu sahte kesişmeleri ayıklar: 1-14 gün dilimi küçülür, brüt beklenti artar.
 Kabul: karsilastir.py kuralı (beklenti ↑, GA alt ↑, >=5/7 yıl iyileşme), referans tur1."""
-sonuc = "bekliyor"
+sonuc = """RED (2026-11-29): 1.467 işlem (%61 elendi), beklenti -0,269 -> -0,270 R, GA alt kötüleşti,
+iyileşen yıl 2/7. Hipotez YANLIŞ: 1-14 gün dilimi oranı %50 -> %47 (değişmedi); ADX kısa ömürlü
+sinyalleri ayırt etmiyor. Ders: iki farklı giriş filtresi de brüt beklentiyi değiştirmedi
+(+0,131 / +0,135 / +0,133 R) — kayıp/kazanç profili girişte değil, işlem yönetiminde (çıkışta) belirleniyor.
+Brüt avantaj tur1'de +0,131 R, %90 GA [+0,032, +0,227] (sıfırdan ayrışıyor ama küçük)."""
+
+[tur4]
+aciklama = "Tur 1 + çıkış değişikliği: Kijun yerine 'kapanış bulutun altında' (2xATR başlangıç stop'u aynı)"
+filtreler = []
+cikis = "bulut"
+hipotez = """Tur 1-3'te kazanç yalnızca 31+ gün tutulan işlemlerden geliyor (WR %87-100, +1,4..+4,5 R);
+15-30 gün dilimi (işlemlerin ~%28'i) net -0,31 R. Kijun, trendin olağan geri çekilmelerinde
+işlemi erken kapatıyor. Bulut alt sınırı daha uzak ve daha yavaş: geri çekilmeler tolere edilir,
+ortalama kazanç (R) artar, uzun dilimin payı büyür. Risk: kâr geri verilir, ortalama kayıp büyür.
+Başarı ölçüsü: brüt beklenti +0,13 R'nin belirgin üstüne çıkmalı (maliyet ~0,40 R).
+Kabul: karsilastir.py kuralı (beklenti ↑, GA alt ↑, >=5/7 yıl iyileşme), referans tur1."""
+sonuc = """RED — kural gereği (2026-11-29): beklenti -0,269 -> -0,124 R [✓], GA alt -0,367 -> -0,281 [✓],
+iyileşen yıl 4/7 [✗, eşik 5]. Hipotezin YÖNÜ doğru: brüt beklenti +0,131 -> +0,271 R (2 kat),
+ort. kazanç +1,58 -> +3,27 R, 60+ gün dilimi 113 -> 760 işlem. Ama WR %25, PF 0,86, maliyet 0,395 R.
+Komisyonsuz (yalnız kayma) net +0,218 R, %90 GA [+0,06, +0,38]: büyük hesapta gerçek avantaj.
+Ort. brüt getiri işlem başına %1,02 < gidiş-dönüş maliyeti %1,54 (pozisyonun). Risk %2-3 + pozisyon
+tavanı %50 ile bile tahmini net ~+0,03..+0,04 R. Planlanan turlar (2-4) tamamlandı; yön kararı kullanıcıda."""
+
+[tur5]
+aciklama = "Haftalık Ichimoku: ADR-019 kuralları haftalık barlarda (sanyaku giriş, haftalık Kijun çıkışı), stop 1 x haftalık ATR"
+zaman_dilimi = "haftalik"
+filtreler = []
+cikis = "haftalik_kijun"
+stop_atr_carpani = 1.0
+hipotez = """Tek kavramsal değişiklik: zaman dilimi (günlük -> haftalık). Stop 1 x haftalık ATR ~ 2,2 x günlük ATR:
+Tur 1'in stop mesafesiyle (medyan %4,4) aynı mertebede, pozisyon büyüklükleri ve 0,38 R maliyet karşılaştırılabilir.
+DÜZELTME (önceki mesajdaki gerekçe): maliyet R cinsinden zaman diliminden bağımsızdır (3,4 $ / 9 $ risk).
+Haftalık barlar ancak R cinsinden kazanç profilini iyileştirirse işe yarar: günlük gürültüdeki TK
+kesişmeleri azalır (Tur 1'de %50'si 1-14 günde bozuluyordu), haftalık Kijun trendleri Tur 4'teki gibi
+uzun taşır. Başarı ölçüsü: brüt beklenti >= +0,4 R (maliyeti karşılayacak). Tur 4'ün +0,27 R'sini geçmeli.
+Not: haftalık bulut 76 hafta ısınma ister -> ilk sinyaller ~2017 ortası; IS işlem sayısı düşük olabilir.
+Kabul: karsilastir.py kuralı, referans tur1. Başarısızsa Plan B (yeni strateji ailesi)."""
+sonuc = """RED (2026-11-29): 704 işlem | WR %18,8 | PF 0,53 | beklenti -0,511 R (GA -0,744..-0,258) |
+brüt -0,129 R | iyileşen yıl 2/7. İşlemlerin %69'u stop ile kapandı (medyan 16 gün); haftalık Kijun
+çıkışları ise +1,61 R net (medyan 121 gün). Tasarım dersi: 1 x haftalık ATR stop, haftalık sistemin
+olağan salınımına göre DAR kaldı. Daha geniş stop (2 x haftalık ATR ~%10) ise %1 risk + 150 $ alt
+sınırla pozisyonu 90 $'a düşürür -> sinyaller atlanır. Kısıt üçgeni (risk 9 $, pozisyon >= 150 $,
+maliyet 3,4 $) haftalık Ichimoku'yu da kapatıyor. Kullanıcı kararı gereği Plan B'ye geçiliyor."""
+
+# =============================================================================== PLAN B
+# Momentum turları: python src/backtest_momentum.py --tur turN  (strateji = "momentum")
+# 'parametreler' tablosu [momentum] ayarlarının üstüne yazılır (boş = taban çizgisi).
+
+[tur6]
+strateji = "momentum"
+aciklama = "MOM-1 taban çizgisi: 12-1 momentum, aylık rotasyon, giriş sıra <= 30, çıkış sıra > 60, -%15 felaket stop (filtre yok)"
+parametreler = {}
+min_pozitif_yil = 4
+hipotez = """Ichimoku ailesi kısıt üçgenine takıldı (maliyet ~0,38 R, brüt en iyi +0,27 R). Aylık rotasyon
+işlem başına hareketi büyütür (tutma aylar), maliyeti pozisyonun ~%1,2'sinde sabitler. 12-1 momentum
+ABD hisselerinde en çok tekrarlanmış anomalilerden biridir; PIT S&P 500 evreninde de maliyet sonrası
+pozitif ve rastgele seçimden iyi olmalı. Bilinen risk: momentum çöküşü (ayı sonrası ani toparlanma).
+Kabul (docs/plan_b_momentum.md §5): PF >= 1,5; net beklenti > 0 ve %90 GA alt > 0; >= 1.000 işlem
+(tüm dönemde, kasa açılınca); IS yıllarının >= 4/6'sı pozitif; (momentum - rastgele) farkının %90 GA alt > 0.
+Veri IS sonunda (2022-12-31) kesilir; 2023'e taşan işlemler 'donem_sonu' ile kapatılır (ADR-027)."""

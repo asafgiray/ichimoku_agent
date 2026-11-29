@@ -1,0 +1,206 @@
+"""
+momentum.py — Plan B (ADR-024): 12-1 kesitsel momentum sıralaması ve işlem yolları
+
+Tasarım: docs/plan_b_momentum.md (kullanıcı onayı 2026-11-29). Buradaki her kural o belgeye bağlıdır.
+
+12-1 MOMENTUM (t günü kapanışında bilinir):
+    mom(t) = kapanış(t-21) / kapanış(t-252) - 1        (düzeltilmiş kapanış; son ~1 ay hariç)
+    İlk geçerli bar: 252 (0 tabanlı) -> en az 253 bar geçmiş.
+
+SIRALAMA: Her ay, karar_tarihi'nde o ayın evrenindeki (aylik_evren) hisseler mom'a göre büyükten
+küçüğe sıralanır (1 = en güçlü). mom'u olmayan hisse sıralanmaz.
+
+İŞLEM YOLU (bir hissenin m ayında girişi):
+    giriş   : gecerli_bas(m) açılışı
+    stop    : giriş x (1 - felaket_stop)          gün içi; açılış stop altındaysa açılıştan (gap)
+    tampon  : sonraki ilk j ayında sıra > cikis_sira (veya sıralanmamış / evren dışı) ->
+              karar_tarihi(j)'den sonraki ilk seansın açılışında çık
+    pencere : kullanım penceresi (S&P üyeliği + temiz veri) biterse o günün kapanışında çık
+    veri    : seri biterse son kapanıştan çık ('veri_sonu')
+    dönem   : veri dönem kesiminde (ör. IS sonu) bitiyorsa son kapanıştan çık ('donem_sonu', ADR-027)
+    Aynı gün: stop önce (gün içi), tampon çıkışı açılışta olduğu için o günün stop'u aranmaz.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+VARSAYILAN = {"geri_bakis": 252, "atla": 21, "giris_sira": 30, "cikis_sira": 60,
+              "felaket_stop": 0.15, "nominal_usd": 300.0, "portfoy_slot": 3, "sermaye_usd": 900.0,
+              "rastgele_cekilis": 20, "duyarlilik_komisyon_usd": 0.35}
+
+
+def parametreler() -> dict:
+    import tomllib
+    from pathlib import Path
+    with open(Path(__file__).resolve().parent.parent / "config" / "proje_ayarlari.toml", "rb") as f:
+        return {**VARSAYILAN, **tomllib.load(f).get("momentum", {})}
+
+
+def momentum_12_1(fiyat: pd.DataFrame, p: dict = VARSAYILAN) -> pd.Series:
+    """(kimlik, date) sıralı panel -> mom serisi (aynı indeks). Her kimlik ayrı; yalnız pozitif kaydırma."""
+    g = fiyat.groupby("kimlik", sort=False)["close"]
+    return g.shift(p["atla"]) / g.shift(p["geri_bakis"]) - 1
+
+
+def aylik_siralar(fiyat: pd.DataFrame, evren: pd.DataFrame, p: dict = VARSAYILAN) -> pd.DataFrame:
+    """
+    evren: aylik_evren (ay, karar_tarihi, gecerli_bas, kimlik).
+    Dönüş: ay, karar_tarihi, gecerli_bas, kimlik, mom, sira (yalnız mom'u olanlar).
+    """
+    f = fiyat.sort_values(["kimlik", "date"]).reset_index(drop=True)
+    f["mom"] = momentum_12_1(f, p)
+    m = evren[["ay", "karar_tarihi", "gecerli_bas", "kimlik"]].merge(
+        f[["kimlik", "date", "mom"]], left_on=["kimlik", "karar_tarihi"], right_on=["kimlik", "date"],
+        how="left").drop(columns="date")
+    m = m[m["mom"].notna()].copy()
+    m["sira"] = m.groupby("ay")["mom"].rank(ascending=False, method="first").astype(int)
+    return m.sort_values(["ay", "sira"]).reset_index(drop=True)
+
+
+class IslemMotoru:
+    """
+    Kimlik başına günlük dizileri tutar; bir (kimlik, ay) girişinin işlem yolunu hesaplar.
+    fiyat: (kimlik, date, open, low, close) düzeltilmiş. pencereler: (kimlik, kullan_bas, kullan_son).
+    takvim: ay, karar_tarihi, gecerli_bas (tüm aylar; siralar boş olsa bile).
+    donem_kesim: True ise veri dönem sonunda kesilmiştir -> açık işlem 'donem_sonu' olarak kapatılır.
+    """
+
+    def __init__(self, fiyat: pd.DataFrame, siralar: pd.DataFrame, pencereler: pd.DataFrame,
+                 p: dict, takvim: pd.DataFrame | None = None, donem_kesim: bool = False):
+        self.p, self.donem_kesim = p, donem_kesim
+        self.d = {}
+        for k, g in fiyat.sort_values(["kimlik", "date"]).groupby("kimlik", sort=False):
+            self.d[k] = {"date": g["date"].to_numpy("datetime64[ns]"), "open": g["open"].to_numpy(float),
+                         "low": g["low"].to_numpy(float), "close": g["close"].to_numpy(float)}
+        if takvim is None:
+            takvim = siralar[["ay", "karar_tarihi", "gecerli_bas"]]
+        t = takvim.drop_duplicates("ay").sort_values("ay").reset_index(drop=True)
+        self.ay_listesi = list(t["ay"])
+        self.ay_no = {a: i for i, a in enumerate(self.ay_listesi)}
+        self.karar = t["karar_tarihi"].to_numpy("datetime64[ns]")
+        self.gecerli = t["gecerli_bas"].to_numpy("datetime64[ns]")
+        self.sira = {(r.ay, r.kimlik): r.sira for r in siralar.itertuples()}
+        self.pencere = {k: list(zip(w["kullan_bas"].to_numpy("datetime64[ns]"),
+                                    w["kullan_son"].to_numpy("datetime64[ns]")))
+                        for k, w in pencereler.groupby("kimlik")}
+        self._onbellek = {}
+
+    # ---- yardımcılar
+    def indeks(self, k, tarih) -> int | None:
+        """tarih'in k serisindeki indeksi (tam eşleşme yoksa None)."""
+        g = self.d.get(k)
+        if g is None:
+            return None
+        t = np.datetime64(pd.Timestamp(tarih), "ns")
+        i = int(np.searchsorted(g["date"], t))
+        return i if i < len(g["date"]) and g["date"][i] == t else None
+
+    def pencere_sonu(self, k, tarih):
+        t = np.datetime64(pd.Timestamp(tarih), "ns")
+        for bas, son in self.pencere.get(k, []):
+            if bas <= t <= son:
+                return son
+        return None
+
+    def yol(self, k: str, ay: str) -> dict | None:
+        """k hissesine ay'ın başında girilirse işlemin tamamı (girilemiyorsa None)."""
+        anahtar = (k, ay)
+        if anahtar not in self._onbellek:
+            self._onbellek[anahtar] = self._yol(k, ay)
+        return self._onbellek[anahtar]
+
+    def _yol(self, k, ay):
+        g = self.d.get(k)
+        if g is None or ay not in self.ay_no:
+            return None
+        i_ay = self.ay_no[ay]
+        e = self.indeks(k, self.gecerli[i_ay])
+        p_son = self.pencere_sonu(k, self.gecerli[i_ay])
+        if e is None or p_son is None:
+            return None
+        n = len(g["date"])
+        son_izin = int(np.searchsorted(g["date"], p_son, side="right")) - 1   # pencere içindeki son bar
+        giris = g["open"][e]
+        stop = giris * (1 - self.p["felaket_stop"])
+
+        # Tampon: sonraki ilk ayda sıra > cikis_sira veya sıralanmamış -> karar gününden sonraki ilk seans
+        plan = None
+        for j in range(i_ay + 1, len(self.ay_listesi)):
+            s = self.sira.get((self.ay_listesi[j], k))
+            if s is None or s > self.p["cikis_sira"]:
+                plan = int(np.searchsorted(g["date"], self.karar[j], side="right"))
+                break
+        ust = son_izin if plan is None else min(plan - 1, son_izin)
+        for i in range(e, ust + 1):
+            if i > e and g["open"][i] <= stop:
+                return self._kayit(k, ay, g, e, i, g["open"][i], "stop_gap", giris)
+            if g["low"][i] <= stop:
+                return self._kayit(k, ay, g, e, i, stop, "stop", giris)
+        if plan is not None and plan <= son_izin:
+            return self._kayit(k, ay, g, e, plan, g["open"][plan], "tampon", giris)
+        if son_izin < n - 1:
+            return self._kayit(k, ay, g, e, son_izin, g["close"][son_izin], "pencere_sonu", giris)
+        neden = "donem_sonu" if self.donem_kesim else "veri_sonu"
+        return self._kayit(k, ay, g, e, son_izin, g["close"][son_izin], neden, giris)
+
+    def _kayit(self, k, ay, g, e, i, fiyat, neden, giris):
+        return {"kimlik": k, "ay": ay, "durum": "kapandi", "giris_tarihi": pd.Timestamp(g["date"][e]),
+                "cikis_tarihi": pd.Timestamp(g["date"][i]), "giris_fiyat": float(giris),
+                "cikis_fiyat": float(fiyat), "cikis_nedeni": neden, "tutma_gun": int(i - e + 1),
+                "brut_getiri": float(fiyat / giris - 1), "giris_i": int(e), "cikis_i": int(i)}
+
+    def eslesik_getiri(self, k, giris_tarihi, cikis_tarihi, acilista: bool) -> float | None:
+        """
+        Kıyas işlemi: k'yi giris_tarihi açılışında al, cikis_tarihi'nde sat (acilista ise açılış,
+        değilse kapanış). Stop yok. k o güne kadar biterse son mevcut kapanış. Brüt getiri.
+        """
+        g = self.d.get(k)
+        e = self.indeks(k, giris_tarihi)
+        if g is None or e is None:
+            return None
+        t = np.datetime64(pd.Timestamp(cikis_tarihi), "ns")
+        x = int(np.searchsorted(g["date"], t))
+        if x < len(g["date"]) and g["date"][x] == t:
+            fiyat = g["open"][x] if acilista else g["close"][x]
+        else:
+            x = min(x, len(g["date"])) - 1          # o gün yoksa: önceki son kapanış
+            if x < e:
+                return None
+            fiyat = g["close"][x]
+        return float(fiyat / g["open"][e] - 1)
+
+
+def sinyal_islemleri(motor: IslemMotoru, siralar: pd.DataFrame) -> pd.DataFrame:
+    """Sinyal düzeyi: her hisse için, elde değilken sırası <= giris_sira olduğu her ay bir işlem."""
+    p = motor.p
+    adaylar = siralar[siralar["sira"] <= p["giris_sira"]]
+    kayit = []
+    for k, g in adaylar.groupby("kimlik", sort=False):
+        elde_bitis = None                        # açık işlemin çıkış tarihi
+        for r in g.sort_values("ay").itertuples():
+            gb = pd.Timestamp(r.gecerli_bas)
+            if elde_bitis is not None and elde_bitis >= gb:
+                continue                         # hâlâ elde (tampon çıkışı gecerli_bas açılışındaysa da
+                                                 # aynı gün yeniden giriş olmaz: sıra > 60 ise zaten <= 30 değil)
+            t = motor.yol(k, r.ay)
+            if t is None:
+                continue
+            kayit.append({**t, "sira": int(r.sira), "mom": float(r.mom),
+                          "karar_tarihi": pd.Timestamp(r.karar_tarihi)})
+            elde_bitis = t["cikis_tarihi"]
+    return pd.DataFrame(kayit)
+
+
+def net_sonuc(t: pd.DataFrame, nominal: float, komisyon: float, kayma_yuzde: float,
+              felaket_stop: float = 0.15) -> pd.DataFrame:
+    """Kapanan işlemlere net $ / net getiri / R ekler (R: felaket stop riski = nominal x stop)."""
+    t = t.copy()
+    kay = kayma_yuzde / 100
+    dolum_g = t["giris_fiyat"] * (1 + kay)
+    dolum_c = t["cikis_fiyat"] * (1 - kay)
+    t["net_kar_usd"] = nominal * (dolum_c / dolum_g - 1) - 2 * komisyon
+    t["net_getiri"] = t["net_kar_usd"] / nominal
+    t["R"] = t["net_kar_usd"] / (nominal * felaket_stop)
+    t["stop_yuzde"] = felaket_stop
+    return t

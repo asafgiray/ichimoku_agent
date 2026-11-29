@@ -37,7 +37,9 @@ toplam_islem_min = 1000
 hisse_sayisi_min = 150
 hisse_sayisi_max = 300
 veri_baslangic = "2016-01-01"  # Alpaca ücretsiz geçmiş veri 2016'dan başlıyor
-win_rate_min = 0.45            # Kabul bandı: %45-60
+win_rate_min = 0.45            # Kabul bandı: %45-60 (artık yalnızca izlenir)
+win_rate_eleme_kriteri = false # ADR-023 (2026-11-29, 4 tur sonrası): trend takipte WR yapısal %25-35;
+                               # birincil kriterler PF >= 1,5 + pozitif net beklenti + >= 1.000 işlem
 profit_factor_min = 1.5
 expectancy_pozitif = true      # Maliyetler düşüldükten sonra
 max_iyilestirme_turu = 15      # Aşılırsa: dürüst rapor + alternatif strateji
@@ -117,3 +119,24 @@ rg_pencere = 63           # göreceli güç penceresi (~3 ay)
 giris = "sanyaku"         # TK kesişmesi (tetik) + kapanış bulut üstünde + chikou 25 bar önceki fiyatın üstünde
 cikis = "kijun"           # kapanış < kijun -> ertesi açılışta çık
 stop_atr_carpani = 2.0    # başlangıç stop'u = giriş - 2 x ATR(14)
+
+[backtest]
+# Faz 3 — ADR-021 (kullanıcı onayı 2026-11-29). Kasa (OOS) kurallar kesinleşince BİR KEZ açılır.
+is_bas = "2016-05-01"
+is_son = "2022-12-31"
+oos_bas = "2023-01-01"
+oos_son = "2026-11-30"     # 2026-09..11: üyelik verisi bayat, raporda işaretli
+stop_tipi = "gun_ici"      # "gun_ici": Midas stop emri gün içinde tetiklenir | "kapanis": kapanışta kontrol
+
+[momentum]
+# Plan B — docs/plan_b_momentum.md (kullanıcı onayı 2026-11-29). Ders kitabı değerleri; OPTİMİZE EDİLMEZ.
+geri_bakis = 252          # 12-1 momentum: kapanış(t-21) / kapanış(t-252) - 1
+atla = 21                 # son ~1 ay hariç (kısa vadeli geri dönüş)
+giris_sira = 30           # evrenin en güçlü %10'u
+cikis_sira = 60           # tampon: ilk %20'nin dışına düşünce çık
+felaket_stop = 0.15       # girişin -%15'i, gün içi
+nominal_usd = 300         # sinyal düzeyi işlem büyüklüğü
+portfoy_slot = 3          # ADR-025: portföy düzeyinde risk (900 $ / 3)
+sermaye_usd = 900
+rastgele_cekilis = 20     # beta/alfa kıyası: işlem başına rastgele hisse sayısı
+duyarlilik_komisyon_usd = 0.35   # ADR-026: IBKR Pro Tiered minimumu, yalnız bilgi

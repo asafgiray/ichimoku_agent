@@ -61,6 +61,8 @@ FILTRELER = {
 CIKISLAR = {
     "kijun": lambda s: (s["close"] < s["kijun"]).fillna(False).astype(bool),
     "bulut": lambda s: (s["close"] < s["bulut_alt"]).fillna(False).astype(bool),
+    # Haftalık denemeler: çıkış sinyali haftalık barlardan önceden hesaplanır (haftalik.py)
+    "haftalik_kijun": lambda s: s["cikis_sinyali_hazir"].fillna(False).astype(bool),
 }
 
 
@@ -250,7 +252,9 @@ def rapor_yazdir(t: pd.DataFrame, baslik: str, kriter: dict) -> None:
     alt, ust = blok_bootstrap(t)
     print(f"  İşlem: {o['islem']:,} ({o['hisse']} hisse) | açık: {o['acik']} | "
           f"atlanan (stop çok geniş): {o['atlanan_kucuk_pozisyon']}")
-    print(f"  Kazanma oranı : %{100 * o['kazanma_orani']:.1f}      (kriter >= %{100 * kriter['wr_min']:.0f})")
+    wr_not = (f"kriter >= %{100 * kriter['wr_min']:.0f}" if kriter.get("wr_eleme", True)
+              else "izlenir; eleme kriteri değil, ADR-023")
+    print(f"  Kazanma oranı : %{100 * o['kazanma_orani']:.1f}      ({wr_not})")
     print(f"  Profit factor : {o['profit_factor']:.2f}        (kriter >= {kriter['pf_min']})")
     print(f"  Beklenti      : {o['beklenti_R']:+.3f} R / işlem   (%90 GA, ay blokları: {alt:+.3f} .. {ust:+.3f})")
     print(f"  Brüt beklenti : {o['brut_beklenti_R']:+.3f} R (maliyet öncesi)  -> maliyet yükü "
@@ -289,12 +293,18 @@ if __name__ == "__main__":
     if a.tur not in denemeler:
         sys.exit(f"'{a.tur}' config/denemeler.toml içinde yok. Tanımlı: {', '.join(denemeler)}")
     d = denemeler[a.tur]
-    p.update({"filtreler": d.get("filtreler", []), "cikis": d.get("cikis", "kijun")})
+    if d.get("strateji") == "momentum":
+        sys.exit(f"{a.tur} bir momentum turu: python src/backtest_momentum.py --tur {a.tur}")
+    zaman = d.get("zaman_dilimi", "gunluk")
+    p.update({"filtreler": d.get("filtreler", []), "cikis": d.get("cikis", "kijun"), "zaman_dilimi": zaman})
+    if zaman == "haftalik" and p["cikis"] != "haftalik_kijun":
+        sys.exit("Haftalık denemede cikis = 'haftalik_kijun' olmalı")
     a.etiket = a.tur
     print(f"DENEME {a.tur}: {d.get('aciklama', '')}\n  Hipotez: {d.get('hipotez', '-')}")
     with open(kok / "config" / "proje_ayarlari.toml", "rb") as f:
         bk = tomllib.load(f)["basari_kriteri"]
-    kriter = {"wr_min": bk.get("win_rate_min", 0.45), "pf_min": bk.get("profit_factor_min", 1.5)}
+    kriter = {"wr_min": bk.get("win_rate_min", 0.45), "pf_min": bk.get("profit_factor_min", 1.5),
+              "wr_eleme": bk.get("win_rate_eleme_kriteri", True)}
 
     if a.kasa_ac:
         onay = input("KASA AÇILIYOR: örneklem dışı sonuçlar görülecek ve kayda geçecek. "
@@ -303,7 +313,12 @@ if __name__ == "__main__":
             sys.exit("Vazgeçildi; kasa kapalı.")
 
     f = fiyat_verisi_yukle()
-    s = hazirla(f[f["kimlik"] != "SPY@guncel"], f[f["kimlik"] == "SPY@guncel"])
+    if p["zaman_dilimi"] == "haftalik":
+        from haftalik import hazirla_haftalik
+        s = hazirla_haftalik(f[f["kimlik"] != "SPY@guncel"], d.get("stop_atr_carpani", 1.0))
+        print(f"  Haftalık barlar; stop = {d.get('stop_atr_carpani', 1.0)} x haftalık ATR(14)")
+    else:
+        s = hazirla(f[f["kimlik"] != "SPY@guncel"], f[f["kimlik"] == "SPY@guncel"])
     s = s.merge(gunluk_evren().assign(evrende=True), on=["date", "kimlik"], how="left")
     s["evrende"] = s["evrende"].fillna(False).astype(bool)
     t = simule_et(s, temiz_yukle(), p)
