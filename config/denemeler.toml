@@ -99,3 +99,17 @@ Stop: işlemlerin %32'si (213) -%15/-%18,5 ile kapandı, medyan 30 seans; aynı 
 Momentumun en yüksek çeyreğinde stop oranı %47 (en düşükte %21): sıralamayı oynak hisseler domine ediyor.
 2020-05..08 klasik momentum çöküşü (rastgele +%20..32, momentum -%2..+%17). Portföy 900 -> 1.791 $
 (SPY 1.662), ama maks. DD -%48,8 ve yalnız 40 işlem: kanıt değil. Maliyet ana sorun değil (0,35 $ ile PF 1,56)."""
+
+[tur7]
+strateji = "momentum"
+aciklama = "MOM-2: Tur 6 + oynaklık ayarlı sıralama (skor = 12-1 momentum / günlük getiri std'si, aynı pencere)"
+parametreler = { skor = "mom_vol" }
+referans = "tur6"
+min_pozitif_yil = 4
+hipotez = """Tek değişiklik: sıralama ölçüsü. Tur 6'da momentumun en yüksek çeyreğinde stop oranı %47 (en düşükte %21);
+sıralamanın tepesini oynak hisseler dolduruyor ve -%15 stop onlar için olağan gürültü. Skoru oynaklığa bölmek
+istikrarlı yükselen hisseleri öne alır: (a) stop oranı %32'nin belirgin altına iner, (b) momentum - rastgele
+farkı pozitife geçer (literatür: risk ayarlı momentum, daha az çöküş). Evren, 30/60 tampon, -%15 stop, 300 $,
+maliyetler AYNI. Kurala 2026-11-29'da kullanıcı onayıyla belgedeki sıradan önce alındı (rejim filtresi
+eşleşik kıyası doğrudan iyileştirmez). Kabul: docs/plan_b_momentum.md §5 (mutlak şartlar); Tur 6 ile yan yana raporlanır.
+Durma kuralı (ADR-028): önceden listelenen 3 turdan sonra rastgeleden iyi değilse momentum ailesi kapanır."""

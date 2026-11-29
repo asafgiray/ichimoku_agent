@@ -106,3 +106,14 @@ Bu liste genişletilirse her ekleme sonuç görülmeden yazılır; 15 tur sını
   (nakitle sınırlı) doldurulur. Gün içi stop'un nakdi ertesi aya kadar bekler. Stop olan hisse sırası
   hâlâ ≤ 30 ise ertesi ay yeniden aday olur (sinyal düzeyiyle aynı kural).
 - **%15 düşüş işareti:** iki zirve arası düşüş dönemi başına bir kez sayılır.
+
+## 9. Tur 6 sonrası kararlar (2026-11-29, kullanıcı onayı)
+
+- **Sıra değişikliği:** Tur 6 RED (PF 1,41; momentum − rastgele −%0,40, GA [−%1,85, +%1,12]). Başarısız şart
+  "rastgeleden iyi". Rejim filtresi tarihleri eler ama eşleşik kıyas aynı tarihleri kullandığından bu şartı doğrudan
+  iyileştirmez. Bu yüzden §6'daki 2. madde (oynaklık ayarı) Tur 7 olarak öne alındı. Sıra: oynaklık → rejim → stop.
+- **ADR-028 — Momentum ailesi durma kuralı:** §6'daki üç turdan sonra (momentum − rastgele) farkının %90 GA alt
+  sınırı hâlâ ≤ 0 ise momentum ailesi kapanır ve yeni bir aileye geçilir. Stop'u kaldıran tur risk çerçevesini
+  değiştirdiği için ayrıca kullanıcı onayı ister.
+- **Tur 7 skor tanımı:** σ = günlük getirilerin std'si, r(t−251) … r(t−21) (231 getiri, momentumla aynı pencere);
+  skor = mom / σ. İlk geçerli bar yine 252.

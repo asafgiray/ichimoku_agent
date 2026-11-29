@@ -274,7 +274,8 @@ def rapor(t: pd.DataFrame, oz: pd.Series, pis: pd.DataFrame, spy: pd.Series, ew:
           f"{yuzde(t.loc[t['net_getiri'] <= 0, 'net_getiri'].mean())}")
     print(f"  Maliyet duyarlılığı (0,35 $/emir, yalnız bilgi): beklenti "
           f"{t['net_kar_usd_duyarlilik'].mean():+.2f} $ | PF {pf(t['net_kar_usd_duyarlilik']):.2f}")
-    print(f"  Çıkış nedenleri: {t['cikis_nedeni'].value_counts().to_dict()}")
+    print(f"  Çıkış nedenleri: {t['cikis_nedeni'].value_counts().to_dict()} | "
+          f"stop oranı %{100 * t['cikis_nedeni'].isin(['stop', 'stop_gap']).mean():.1f}")
 
     g = t.groupby("yil").agg(islem=("net_getiri", "size"), kazanma=("net_getiri", lambda x: (x > 0).mean()),
                              net=("net_getiri", "mean"), rastgele=("rastgele_net_getiri", "mean"),
@@ -329,6 +330,27 @@ def rapor(t: pd.DataFrame, oz: pd.Series, pis: pd.DataFrame, spy: pd.Series, ew:
     return gecti
 
 
+def referansla(t: pd.DataFrame, ref: pd.DataFrame, ad: str, ref_ad: str) -> None:
+    """Aynı ölçülerle yan yana (yalnız bilgi; kabul kararı §5 mutlak şartlarıyla verilir)."""
+    def olc(x):
+        x = x.assign(fark=x["net_getiri"] - x["rastgele_net_getiri"])
+        return {"işlem": f"{len(x):,}", "PF": f"{pf(x['net_kar_usd']):.2f}",
+                "net / işlem": yuzde(x["net_getiri"].mean()),
+                "GA alt": yuzde(ay_bootstrap(x, "net_getiri")[0]),
+                "stop oranı": f"%{100 * x['cikis_nedeni'].isin(['stop', 'stop_gap']).mean():.1f}",
+                "rastgele farkı": yuzde(x["fark"].mean()),
+                "fark GA alt": yuzde(ay_bootstrap(x, "fark")[0]),
+                "medyan tutma": f"{x['tutma_gun'].median():.0f}"}
+    a, b = olc(ref), olc(t)
+    print(f"\nREFERANSLA KIYAS ({ref_ad} -> {ad})")
+    for k in a:
+        print(f"  {k:15s}{a[k]:>12}{b[k]:>12}")
+    ya = ref.groupby("yil")["net_getiri"].mean()
+    yb = t.groupby("yil")["net_getiri"].mean()
+    print("  Yıllık net: " + " | ".join(f"{y}: {yuzde(ya.get(y, np.nan))} -> {yuzde(yb.get(y, np.nan))}"
+                                        for y in sorted(set(ya.index) | set(yb.index))))
+
+
 # ----------------------------------------------------------------------------- ana akış
 def main() -> None:
     import argparse
@@ -356,7 +378,7 @@ def main() -> None:
         bk = tomllib.load(f)["basari_kriteri"]
     kriter = {"pf_min": bk.get("profit_factor_min", 1.5), "islem_min": bk.get("toplam_islem_min", 1000)}
     print(f"DENEME {a.tur}: {d.get('aciklama', '')}\n  Hipotez: {d.get('hipotez', '-')}")
-    print(f"Ayarlar: 12-1 momentum ({p['geri_bakis']}/{p['atla']}), giriş sıra <= {p['giris_sira']}, "
+    print(f"Ayarlar: skor = {p['skor']}, 12-1 momentum ({p['geri_bakis']}/{p['atla']}), giriş sıra <= {p['giris_sira']}, "
           f"çıkış sıra > {p['cikis_sira']}, felaket stop %{100 * p['felaket_stop']:.0f}, "
           f"{p['nominal_usd']:.0f} $ nominal | komisyon {maliyet['komisyon']} $/emir, "
           f"kayma %{maliyet['kayma']}/taraf")
@@ -385,6 +407,13 @@ def main() -> None:
     yil_esik = d.get("min_pozitif_yil", 4)
     rapor(t, oz, pis, spy, ew, f"ÖRNEKLEM İÇİ (IS) -> {bt['is_son']} — {a.tur} (veri IS sonunda kesildi)",
           kriter, yil_esik, islem_kontrol_simdi=False)
+    ref = d.get("referans")
+    if ref:
+        yol = cikti / f"islemler_{ref}_IS.parquet"
+        if yol.exists():
+            referansla(t, pd.read_parquet(yol), a.tur, ref)
+        else:
+            print(f"\n(referans {ref} dosyası yok: önce --tur {ref} çalıştır)")
 
     if a.kasa_ac:
         motor2, siralar2, ev2 = kur(fiyat, evren, temiz, p, kesim=None)

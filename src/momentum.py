@@ -7,8 +7,13 @@ Tasarım: docs/plan_b_momentum.md (kullanıcı onayı 2026-11-29). Buradaki her 
     mom(t) = kapanış(t-21) / kapanış(t-252) - 1        (düzeltilmiş kapanış; son ~1 ay hariç)
     İlk geçerli bar: 252 (0 tabanlı) -> en az 253 bar geçmiş.
 
-SIRALAMA: Her ay, karar_tarihi'nde o ayın evrenindeki (aylik_evren) hisseler mom'a göre büyükten
-küçüğe sıralanır (1 = en güçlü). mom'u olmayan hisse sıralanmaz.
+OYNAKLIK AYARLI SKOR (Tur 7, skor = "mom_vol"):
+    sigma(t) = std( günlük getiri r(t-251) .. r(t-21) )   (231 getiri = momentum penceresiyle aynı)
+    skor(t)  = mom(t) / sigma(t)
+    skor = "mom" (varsayılan, Tur 6): skor = mom.
+
+SIRALAMA: Her ay, karar_tarihi'nde o ayın evrenindeki (aylik_evren) hisseler skora göre büyükten
+küçüğe sıralanır (1 = en güçlü). Skoru olmayan hisse sıralanmaz.
 
 İŞLEM YOLU (bir hissenin m ayında girişi):
     giriş   : gecerli_bas(m) açılışı
@@ -27,7 +32,7 @@ import pandas as pd
 
 VARSAYILAN = {"geri_bakis": 252, "atla": 21, "giris_sira": 30, "cikis_sira": 60,
               "felaket_stop": 0.15, "nominal_usd": 300.0, "portfoy_slot": 3, "sermaye_usd": 900.0,
-              "rastgele_cekilis": 20, "duyarlilik_komisyon_usd": 0.35}
+              "rastgele_cekilis": 20, "duyarlilik_komisyon_usd": 0.35, "skor": "mom"}
 
 
 def parametreler() -> dict:
@@ -43,18 +48,38 @@ def momentum_12_1(fiyat: pd.DataFrame, p: dict = VARSAYILAN) -> pd.Series:
     return g.shift(p["atla"]) / g.shift(p["geri_bakis"]) - 1
 
 
+def oynaklik(fiyat: pd.DataFrame, p: dict = VARSAYILAN) -> pd.Series:
+    """Momentum penceresindeki günlük getirilerin standart sapması (t-251..t-21), t'de bilinir."""
+    pencere = p["geri_bakis"] - p["atla"]                       # 231 getiri
+    r = fiyat.groupby("kimlik", sort=False)["close"].pct_change()
+    s = r.groupby(fiyat["kimlik"], sort=False).transform(lambda x: x.rolling(pencere, min_periods=pencere).std())
+    return s.groupby(fiyat["kimlik"], sort=False).shift(p["atla"])
+
+
+def skor_hesapla(fiyat: pd.DataFrame, p: dict = VARSAYILAN) -> pd.DataFrame:
+    """mom, vol ve sıralama skoru (aynı indeks)."""
+    mom = momentum_12_1(fiyat, p)
+    tur = p.get("skor", "mom")
+    if tur == "mom":
+        return pd.DataFrame({"mom": mom, "vol": np.nan, "skor": mom})
+    if tur == "mom_vol":
+        vol = oynaklik(fiyat, p)
+        return pd.DataFrame({"mom": mom, "vol": vol, "skor": mom / vol})
+    raise ValueError(f"Bilinmeyen skor: {tur} (tanımlı: mom, mom_vol)")
+
+
 def aylik_siralar(fiyat: pd.DataFrame, evren: pd.DataFrame, p: dict = VARSAYILAN) -> pd.DataFrame:
     """
     evren: aylik_evren (ay, karar_tarihi, gecerli_bas, kimlik).
-    Dönüş: ay, karar_tarihi, gecerli_bas, kimlik, mom, sira (yalnız mom'u olanlar).
+    Dönüş: ay, karar_tarihi, gecerli_bas, kimlik, mom, vol, skor, sira (yalnız skoru olanlar).
     """
     f = fiyat.sort_values(["kimlik", "date"]).reset_index(drop=True)
-    f["mom"] = momentum_12_1(f, p)
+    f[["mom", "vol", "skor"]] = skor_hesapla(f, p)
     m = evren[["ay", "karar_tarihi", "gecerli_bas", "kimlik"]].merge(
-        f[["kimlik", "date", "mom"]], left_on=["kimlik", "karar_tarihi"], right_on=["kimlik", "date"],
-        how="left").drop(columns="date")
-    m = m[m["mom"].notna()].copy()
-    m["sira"] = m.groupby("ay")["mom"].rank(ascending=False, method="first").astype(int)
+        f[["kimlik", "date", "mom", "vol", "skor"]], left_on=["kimlik", "karar_tarihi"],
+        right_on=["kimlik", "date"], how="left").drop(columns="date")
+    m = m[np.isfinite(m["skor"])].copy()
+    m["sira"] = m.groupby("ay")["skor"].rank(ascending=False, method="first").astype(int)
     return m.sort_values(["ay", "sira"]).reset_index(drop=True)
 
 
@@ -186,7 +211,7 @@ def sinyal_islemleri(motor: IslemMotoru, siralar: pd.DataFrame) -> pd.DataFrame:
             t = motor.yol(k, r.ay)
             if t is None:
                 continue
-            kayit.append({**t, "sira": int(r.sira), "mom": float(r.mom),
+            kayit.append({**t, "sira": int(r.sira), "mom": float(r.mom), "vol": float(getattr(r, "vol", np.nan)),
                           "karar_tarihi": pd.Timestamp(r.karar_tarihi)})
             elde_bitis = t["cikis_tarihi"]
     return pd.DataFrame(kayit)

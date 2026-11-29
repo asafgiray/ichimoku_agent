@@ -13,7 +13,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from backtest_momentum import SPY, egri_ozeti, kur, portfoy, sinyal_duzeyi   # noqa: E402
 from momentum import (VARSAYILAN, IslemMotoru, aylik_siralar, momentum_12_1,   # noqa: E402
-                      net_sonuc, sinyal_islemleri)
+                      net_sonuc, oynaklik, sinyal_islemleri)
 
 GUN = pd.bdate_range("2020-01-01", "2020-12-31")
 P = {**VARSAYILAN, "rastgele_cekilis": 3}
@@ -247,6 +247,43 @@ def test_dusus_donemi():
     assert e["dd15_olay"] == 2, "eşik çevresinde salınım (80 -> 90 -> 84) tek dönem sayılmalı"
     assert abs(e["max_dd"] + 0.20) < 1e-12
     print("✓ 12) %15 düşüş işareti dönem başına bir kez sayılıyor; maks. DD -%20")
+
+
+# ----------------------------------------------------------------------------- 4) Tur 7: oynaklık ayarı
+def test_oynaklik_elle():
+    rng = np.random.default_rng(3)
+    n = 300
+    c = 100 * np.cumprod(1 + rng.normal(0, 0.02, n))
+    f = seri("A", c, gunler=pd.bdate_range("2019-01-01", periods=n))
+    v = oynaklik(f)
+    r = c[1:] / c[:-1] - 1                              # r[j-1] = getiri(j)
+    assert v.iloc[:252].isna().all(), "252. bardan önce oynaklık olmamalı"
+    for t in (252, 299):
+        el = np.std(r[t - 251 - 1: t - 21], ddof=1)    # getiri(t-251) .. getiri(t-21)
+        assert abs(v.iloc[t] - el) < 1e-12, (t, v.iloc[t], el)
+    f2 = f.copy()
+    f2.loc[270:, "close"] *= 3                          # gelecek bozulur
+    assert np.allclose(oynaklik(f2).iloc[:270].dropna(), v.iloc[:270].dropna())
+    print("✓ 13) oynaklık elle aynı (231 getiri, t-251..t-21); ilk geçerli bar 252; look-ahead yok")
+
+
+def test_oynaklik_siralamayi_degistirir():
+    gunler = pd.bdate_range("2019-01-01", "2020-12-31")
+    n = len(gunler)
+    rng = np.random.default_rng(5)
+    trend = np.linspace(0, 1, n)
+    sakin = 100 * np.exp(0.6 * trend + rng.normal(0, 0.003, n))          # +%82, düşük oynaklık
+    oynak = 100 * np.exp(0.8 * trend + np.cumsum(rng.normal(0, 0.03, n)) * 0.3)
+    f = pd.concat([seri("SAKIN", sakin, gunler=gunler), seri("OYNAK", oynak, gunler=gunler)], ignore_index=True)
+    tk = takvim(gunler)
+    ev = tk[tk["ay"] == "2020-10"].merge(pd.DataFrame({"kimlik": ["SAKIN", "OYNAK"]}), how="cross")
+    s1 = aylik_siralar(f, ev, P).set_index("kimlik")
+    s2 = aylik_siralar(f, ev, {**P, "skor": "mom_vol"}).set_index("kimlik")
+    assert s2.loc["SAKIN", "vol"] < s2.loc["OYNAK", "vol"]
+    assert s2.loc["SAKIN", "sira"] == 1, "oynaklık ayarında sakin hisse öne geçmeli"
+    assert (s1["skor"] == s1["mom"]).all() and s1["vol"].isna().all(), "skor='mom' Tur 6 ile aynı kalmalı"
+    print(f"✓ 14) skor=mom_vol: sakin hisse 1. (Tur 6 sırası: SAKIN {s1.loc['SAKIN', 'sira']}, "
+          f"OYNAK {s1.loc['OYNAK', 'sira']}); skor=mom Tur 6 ile birebir")
 
 
 if __name__ == "__main__":
