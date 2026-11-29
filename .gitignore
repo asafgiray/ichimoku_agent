@@ -21,3 +21,6 @@ logs/*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Kişisel finans bilgileri (maaş, giderler) — ASLA Git'e girmez (ADR-030)
+config/kisisel.toml
