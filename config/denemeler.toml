@@ -92,3 +92,10 @@ pozitif ve rastgele seçimden iyi olmalı. Bilinen risk: momentum çöküşü (a
 Kabul (docs/plan_b_momentum.md §5): PF >= 1,5; net beklenti > 0 ve %90 GA alt > 0; >= 1.000 işlem
 (tüm dönemde, kasa açılınca); IS yıllarının >= 4/6'sı pozitif; (momentum - rastgele) farkının %90 GA alt > 0.
 Veri IS sonunda (2022-12-31) kesilir; 2023'e taşan işlemler 'donem_sonu' ile kapatılır (ADR-027)."""
+sonuc = """RED (2026-11-29): 657 işlem | WR %45,7 | PF 1,41 [✗ 1,5] | net +%2,69/işlem, %90 GA [+%0,17, +%5,54] [✓] |
+pozitif yıl 4/6 [✓] | momentum - rastgele = -%0,40, GA [-%1,85, +%1,12] [✗]. Seçim becerisi kanıtı yok:
+aynı tarihlerde rastgele S&P hissesi +%3,09 kazandı. Sıra 1-10 / 11-20 / 21-30 arasında tekdüze ilişki yok.
+Stop: işlemlerin %32'si (213) -%15/-%18,5 ile kapandı, medyan 30 seans; aynı günlerde rastgele hisse -%5,6.
+Momentumun en yüksek çeyreğinde stop oranı %47 (en düşükte %21): sıralamayı oynak hisseler domine ediyor.
+2020-05..08 klasik momentum çöküşü (rastgele +%20..32, momentum -%2..+%17). Portföy 900 -> 1.791 $
+(SPY 1.662), ama maks. DD -%48,8 ve yalnız 40 işlem: kanıt değil. Maliyet ana sorun değil (0,35 $ ile PF 1,56)."""
