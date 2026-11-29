@@ -164,5 +164,7 @@ if __name__ == "__main__":
     s = s[s["date"] == pd.Timestamp(a.tarih)] if a.tarih else s.tail(5)
     pd.set_option("display.width", 200)
     print(f"{a.kimlik} — HAM fiyatla (TradingView: ATR 14 RMA; ADX/DMI 14,14):\n")
-    print(s[["date", "close", "atr", "arti_di", "eksi_di", "adx", "hacim_orani", "sma200", "rg_63",
-             "spy_sma200_ustu", "spy_bulut_ustu"]].round(2).to_string(index=False))
+    sec = s[["date", "close", "atr", "arti_di", "eksi_di", "adx", "hacim_orani", "sma200", "rg_63",
+             "spy_sma200_ustu", "spy_bulut_ustu"]]
+    sayisal = sec.select_dtypes("number").columns
+    print(sec.round({c: 2 for c in sayisal}).to_string(index=False))

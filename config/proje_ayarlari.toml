@@ -111,3 +111,9 @@ adx_yumusatma = 14        # ADX yumuşatması
 hacim_ort = 20            # hacim oranı paydası: önceki 20 günün ortalaması
 sma_uzun = 200            # uzun vadeli trend ortalaması (hisse ve SPY rejimi)
 rg_pencere = 63           # göreceli güç penceresi (~3 ay)
+
+[sinyal]
+# Faz 2, Adım 4 — ADR-019 (kullanıcı onayı 2026-11-29). DEĞİŞTİRMEK = yeni deneme turu
+giris = "sanyaku"         # TK kesişmesi (tetik) + kapanış bulut üstünde + chikou 25 bar önceki fiyatın üstünde
+cikis = "kijun"           # kapanış < kijun -> ertesi açılışta çık
+stop_atr_carpani = 2.0    # başlangıç stop'u = giriş - 2 x ATR(14)
