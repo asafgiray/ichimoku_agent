@@ -23,6 +23,7 @@ küçüğe sıralanır (1 = en güçlü). Skoru olmayan hisse sıralanmaz.
 İŞLEM YOLU (bir hissenin m ayında girişi):
     giriş   : gecerli_bas(m) açılışı
     stop    : giriş x (1 - felaket_stop)          gün içi; açılış stop altındaysa açılıştan (gap)
+              felaket_stop = 0 -> STOP YOK (Tur 9): çıkış yalnız tampon / pencere / dönem / veri sonu
     tampon  : sonraki ilk j ayında sıra > cikis_sira (veya sıralanmamış / evren dışı) ->
               karar_tarihi(j)'den sonraki ilk seansın açılışında çık
     pencere : kullanım penceresi (S&P üyeliği + temiz veri) biterse o günün kapanışında çık
@@ -171,7 +172,7 @@ class IslemMotoru:
         n = len(g["date"])
         son_izin = int(np.searchsorted(g["date"], p_son, side="right")) - 1   # pencere içindeki son bar
         giris = g["open"][e]
-        stop = giris * (1 - self.p["felaket_stop"])
+        stop = giris * (1 - self.p["felaket_stop"]) if self.p["felaket_stop"] > 0 else -np.inf
 
         # Tampon: sonraki ilk ayda sıra > cikis_sira veya sıralanmamış -> karar gününden sonraki ilk seans
         plan = None
@@ -244,14 +245,16 @@ def sinyal_islemleri(motor: IslemMotoru, siralar: pd.DataFrame) -> pd.DataFrame:
 
 
 def net_sonuc(t: pd.DataFrame, nominal: float, komisyon: float, kayma_yuzde: float,
-              felaket_stop: float = 0.15) -> pd.DataFrame:
-    """Kapanan işlemlere net $ / net getiri / R ekler (R: felaket stop riski = nominal x stop)."""
+              felaket_stop: float = 0.15, r_referans: float = 0.15) -> pd.DataFrame:
+    """Kapanan işlemlere net $ / net getiri / R ekler.
+    R: risk = nominal x felaket_stop; stop yoksa (0) karşılaştırma için r_referans (%15) kullanılır (yalnız bilgi)."""
     t = t.copy()
     kay = kayma_yuzde / 100
     dolum_g = t["giris_fiyat"] * (1 + kay)
     dolum_c = t["cikis_fiyat"] * (1 - kay)
     t["net_kar_usd"] = nominal * (dolum_c / dolum_g - 1) - 2 * komisyon
     t["net_getiri"] = t["net_kar_usd"] / nominal
-    t["R"] = t["net_kar_usd"] / (nominal * felaket_stop)
-    t["stop_yuzde"] = felaket_stop
+    risk = felaket_stop if felaket_stop > 0 else r_referans
+    t["R"] = t["net_kar_usd"] / (nominal * risk)
+    t["stop_yuzde"] = risk
     return t

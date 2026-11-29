@@ -323,6 +323,24 @@ def test_rejim_giris_keser_cikisi_kesmez():
     print("✓ 16) rejim kapalıyken yeni giriş yok, eldeki işlem tamponla çıkmaya devam ediyor")
 
 
+# ----------------------------------------------------------------------------- 6) Tur 9: stop yok
+def test_stop_yok():
+    s = siralar_el({"2020-03": {"A": 1}, "2020-04": {"A": 1}, "2020-05": {"A": 90}})
+    e = i_of(gun("2020-03"))
+    c = np.full(len(GUN), 100.0)
+    c[e + 3: e + 10] = 50.0                              # -%50 çöküş, sonra toparlanma
+    o = c.copy()
+    f = pd.concat([seri("A", c, acilis=o)], ignore_index=True)
+    stoplu = IslemMotoru(f, s, pencere("A"), P, takvim=T).yol("A", "2020-03")
+    stopsuz = IslemMotoru(f, s, pencere("A"), {**P, "felaket_stop": 0.0}, takvim=T).yol("A", "2020-03")
+    assert stoplu["cikis_nedeni"] == "stop_gap" and stoplu["cikis_fiyat"] == 50
+    assert stopsuz["cikis_nedeni"] == "tampon" and stopsuz["cikis_tarihi"] == gun("2020-05")
+    assert stopsuz["cikis_fiyat"] == 100
+    r = net_sonuc(pd.DataFrame([stopsuz]), 300, 0, 0, felaket_stop=0.0)
+    assert r["stop_yuzde"].iloc[0] == 0.15 and np.isfinite(r["R"].iloc[0]), "R referansı %15 (bilgi)"
+    print("✓ 17) felaket_stop=0: -%50 çöküşte stop yok, tamponla çıkış; R referansı %15")
+
+
 if __name__ == "__main__":
     for ad, fn in list(globals().items()):
         if ad.startswith("test_"):

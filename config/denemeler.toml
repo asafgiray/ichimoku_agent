@@ -139,3 +139,17 @@ Filtre 15 IS ayını kapattı (2018-11, 2019-01/02/06, 2020-03..05, 2022-03, 202
 157 giriş net +%8,5 kazanmıştı (2020: +%16): SMA200 gecikmesi tam dipten toparlanma girişlerini eledi. Yerlerine
 yeniden giriş dinamiğiyle gelen 71 yeni işlem net -%0,2 (rastgeleden -%3,8). Ichimoku Tur 2 ile aynı ders:
 aylık kararda SMA200 rejim filtresi koruma değil, gecikmeli bir dip satıcısı."""
+
+[tur9]
+strateji = "momentum"
+aciklama = "MOM-4: Tur 6 - felaket stop'u (stop YOK; çıkış yalnız tampon / pencere / dönem sonu). Kullanıcı onayı 2026-11-29 (yalnız TEST)"
+parametreler = { felaket_stop = 0.0 }
+referans = "tur6"
+min_pozitif_yil = 4
+hipotez = """Tek değişiklik: -%15 felaket stop'u kaldırılır; taban Tur 6. Tur 6'da işlemlerin %32'si stop ile kapandı
+(medyan 30 seans); aynı günlerde rastgele hisse -%5,6. Rastgele kıyasta stop yok, momentumda var: kıyas eşit değil.
+Stop'suz hâlde ikisi de aynı çıkış kuralıyla (aynı tarihler) kapanır -> fark yalnız SEÇİMİ ölçer (en temiz test).
+Hipotez: stop olan işlemlerin bir kısmı toparlanır; momentum - rastgele farkı pozitife geçer.
+Bilinen risk: tek hissede kayıp sınırsız (ay içinde -%40..-%50 mümkün); portföyde yalnız 3 hisse.
+ONAY KAPSAMI: kullanıcı yalnız bu TESTİ onayladı; canlıda stop'suz kullanım ayrı bir risk kararıdır.
+Kabul: docs/plan_b_momentum.md §5. ADR-028: bu, momentum ailesinin son önceden listelenmiş turu; geçemezse aile kapanır."""

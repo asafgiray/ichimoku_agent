@@ -380,7 +380,7 @@ def main() -> None:
     kriter = {"pf_min": bk.get("profit_factor_min", 1.5), "islem_min": bk.get("toplam_islem_min", 1000)}
     print(f"DENEME {a.tur}: {d.get('aciklama', '')}\n  Hipotez: {d.get('hipotez', '-')}")
     print(f"Ayarlar: skor = {p['skor']}, rejim = {p['rejim']}, 12-1 momentum ({p['geri_bakis']}/{p['atla']}), giriş sıra <= {p['giris_sira']}, "
-          f"çıkış sıra > {p['cikis_sira']}, felaket stop %{100 * p['felaket_stop']:.0f}, "
+          f"çıkış sıra > {p['cikis_sira']}, felaket stop {'YOK' if p['felaket_stop'] <= 0 else f'%{100 * p["felaket_stop"]:.0f}'}, "
           f"{p['nominal_usd']:.0f} $ nominal | komisyon {maliyet['komisyon']} $/emir, "
           f"kayma %{maliyet['kayma']}/taraf")
 
