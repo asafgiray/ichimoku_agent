@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from kovalar import (VARSAYILAN, ay_gideri, dagit, dusus_seviyesi, hedef_ilerleme,   # noqa: E402
-                     alim_onerisi, taksit)
+from kovalar import (VARSAYILAN, ay_ekle, ay_gideri, dagit, dusus_seviyesi, hedef_ilerleme,   # noqa: E402
+                     alim_onerisi, taksit, tampon_gideri)
 
 P = VARSAYILAN
 G = 40_000.0
@@ -131,6 +131,16 @@ def test_kullanici_24_ay():
     assert ay2 is not None and ay2 <= 6 and ay6 is not None and ay6 <= 24, (ay2, ay6)
     print(f"✓ 10) kullanıcı bütçesi (varsayımlı): tampon 2 aya {ay2}. ayda, 6 aya {ay6}. ayda; "
           f"24. ay çekirdek bekleyen {bekleyen:,.0f} TL")
+
+
+def test_tampon_ileriye_bakar():
+    plan = {"bitis": "2029-05", "adimlar": [{"bas": "2026-12", "tutar": 30_000}, {"bas": "2027-03", "tutar": 35_000}]}
+    k = {"giderler": {"degisken_zorunlu_tl": 13_500, "taksit_plani": plan}}
+    assert ay_ekle("2026-11", 2) == "2027-01" and ay_ekle("2026-12", 1) == "2027-01"
+    assert ay_gideri("2026-11", k) == 13_500 and tampon_gideri("2026-11", k) == 43_500
+    assert tampon_gideri("2027-01", k) == 48_500, "Mart taksit artışı Ocak'tan itibaren tampona yansır"
+    assert tampon_gideri("2026-11", k, {**VARSAYILAN, "tampon_ileri_bakis_ay": 0}) == 13_500
+    print("✓ 11) tampon ölçüsü ileriye bakar: Kasım'da 43.500 (Aralık taksiti), Ocak'ta 48.500 (Mart artışı)")
 
 
 if __name__ == "__main__":

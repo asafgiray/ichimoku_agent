@@ -28,7 +28,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from defter import DEFTER_DOSYA, Defter, DefterHatasi          # noqa: E402
 from kovalar import (Dagitim, alim_onerisi, asama, ay_gideri, dagit, dusus_seviyesi,   # noqa: E402
-                     hedef_ilerleme, kisisel_yukle, parametreler)
+                     hedef_ilerleme, kisisel_yukle, parametreler, tampon_gideri)
 from piyasa import Deger, Piyasa, PiyasaHatasi, degerle        # noqa: E402
 
 ASAMA_ADI = {"doldur": "tampon dolduruluyor (< 2 ay)", "paylas": "paylaşım (2-6 ay)",
@@ -52,6 +52,7 @@ class MaasPlani:
     ay: str
     maas: float
     gider: float
+    tampon_gider: float
     ek_harcama: float
     birikim: float
     tampon: float
@@ -62,15 +63,16 @@ class MaasPlani:
 
 def maas_plani(d: Defter, kisisel: dict, p: dict, ay: str, maas: float | None = None,
                ek_harcama: float = 0.0, birikim: float | None = None) -> MaasPlani:
-    G = ay_gideri(ay, kisisel)
-    if G <= 0:
+    G = ay_gideri(ay, kisisel)                      # bu ay harcanacak (birikim hesabı)
+    GT = tampon_gideri(ay, kisisel, p)              # tampon ölçüsü (ileriye bakan)
+    if G <= 0 or GT <= 0:
         raise ValueError("Aylık gider 0: config/kisisel.toml'u doldur")
     maas = float(kisisel.get("gelir", {}).get("net_maas_tl", 0)) if maas is None else float(maas)
     bir = maas - G - ek_harcama if birikim is None else float(birikim)
     b = d.bakiye()
     zam = int(ay[5:]) in kisisel.get("gelir", {}).get("zam_ayi", [])
-    return MaasPlani(ay, maas, G, ek_harcama, bir, b["tampon_tl"], b["bekleyen_tl"],
-                     dagit(bir, b["tampon_tl"], b["bekleyen_tl"], G, p), zam)
+    return MaasPlani(ay, maas, G, GT, ek_harcama, bir, b["tampon_tl"], b["bekleyen_tl"],
+                     dagit(bir, b["tampon_tl"], b["bekleyen_tl"], GT, p), zam)
 
 
 def maas_plani_metni(m: MaasPlani, p: dict) -> str:
@@ -78,7 +80,8 @@ def maas_plani_metni(m: MaasPlani, p: dict) -> str:
     s = [f"MAAŞ GÜNÜ — {m.ay}",
          f"  Maaş {tl(m.maas)} − ay gideri {tl(m.gider)}"
          + (f" − ek harcama {tl(m.ek_harcama)}" if m.ek_harcama else "") + f" = birikim {tl(m.birikim)}",
-         f"  Tampon şu an {tl(m.tampon)} = {m.tampon / m.gider:.1f} ay ({ASAMA_ADI[x.asama_once]})"]
+         f"  Tampon şu an {tl(m.tampon)} = {m.tampon / m.tampon_gider:.1f} ay ({ASAMA_ADI[x.asama_once]}; "
+         f"1 ay = {tl(m.tampon_gider)})"]
     if m.birikim >= 0:
         s.append("  YAPILACAK TRANSFER (TL fona):")
         if x.tampona > 0.5:
@@ -94,8 +97,8 @@ def maas_plani_metni(m: MaasPlani, p: dict) -> str:
         if x.karsilanamayan:
             s.append(f"    • KARŞILANAMAYAN: {tl(x.karsilanamayan)} (çekirdek ETF'i satılmaz; seçenekleri birlikte konuşalım)")
     yeni_t = m.tampon + x.tampona
-    s.append(f"  Sonra tampon: {tl(yeni_t)} = {yeni_t / m.gider:.1f} ay "
-             f"(2 ay hedefi {tl(p['tampon_alt_ay'] * m.gider)}, 6 ay {tl(p['tampon_ust_ay'] * m.gider)})")
+    s.append(f"  Sonra tampon: {tl(yeni_t)} = {yeni_t / m.tampon_gider:.1f} ay "
+             f"(2 ay hedefi {tl(p['tampon_alt_ay'] * m.tampon_gider)}, 6 ay {tl(p['tampon_ust_ay'] * m.tampon_gider)})")
     for u in x.uyarilar:
         s.append(f"  ⚠ {UYARI_ADI.get(u, u)}")
     if m.zam_hatirlat:
@@ -141,7 +144,7 @@ def oneri_metni(d: Defter, piy: Piyasa, p: dict, bugun: date) -> tuple[str, dict
 def rapor_metni(d: Defter, piy: Piyasa | None, kisisel: dict, p: dict, bugun: date) -> str:
     ay = f"{bugun:%Y-%m}"
     b = d.bakiye()
-    G = ay_gideri(ay, kisisel)
+    G = tampon_gideri(ay, kisisel, p)
     k = f = None
     if piy is not None:
         try:
@@ -155,7 +158,7 @@ def rapor_metni(d: Defter, piy: Piyasa | None, kisisel: dict, p: dict, bugun: da
     s = [f"RAPOR — {bugun} | USD/TRY {kaynak(k, 4)} | {p['cekirdek_etf']} {kaynak(f, 2)}"]
     if G > 0:
         s.append(f"  Tampon: {tl(b['tampon_tl'])} = {b['tampon_tl'] / G:.1f} ay "
-                 f"({ASAMA_ADI[asama(b['tampon_tl'], G, p)]}; ay gideri {tl(G)})")
+                 f"({ASAMA_ADI[asama(b['tampon_tl'], G, p)]}; 1 ay = {tl(G)}, önümüzdeki aylar dahil)")
     s.append(f"  Çekirdek bekleyen: {tl(b['bekleyen_tl'])}")
     if k and f:
         v = degerle(b, k.deger, f.deger)

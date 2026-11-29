@@ -30,7 +30,7 @@ VARSAYILAN = {
     "cekirdek_etf": "VOO", "alim_esigi_usd": 300.0, "ceyrek_sonu_aylari": [3, 6, 9, 12],
     "ceyrek_sonu_min_usd": 50.0, "kur_makasi_yuzde": 0.5, "limit_payi_yuzde": 0.3, "min_emir_usd": 1.0,
     "dusus_esikleri_yuzde": [15, 25, 35], "hedef_aylik_gelir_usd": 100.0, "cekim_oranlari": [0.04, 0.08],
-    "komisyon_usd": 1.5,
+    "komisyon_usd": 1.5, "tampon_ileri_bakis_ay": 2,
 }
 
 
@@ -62,6 +62,17 @@ def taksit(ay: str, plan: dict) -> float:
     if plan.get("bitis") and ay > plan["bitis"]:
         return 0.0
     return tutar
+
+
+def ay_ekle(ay: str, n: int) -> str:
+    y, a = int(ay[:4]), int(ay[5:]) - 1 + n
+    return f"{y + a // 12}-{a % 12 + 1:02d}"
+
+
+def tampon_gideri(ay: str, kisisel: dict, p: dict = VARSAYILAN) -> float:
+    """Tamponun 'ay' ölçüsü: bu ay ve önümüzdeki N ayın en yüksek gideri (tampon geleceği korur).
+    Ör. Kasım'da taksit henüz başlamamış olsa da tampon Aralık'taki taksite göre ölçülür."""
+    return max(ay_gideri(ay_ekle(ay, i), kisisel) for i in range(int(p.get("tampon_ileri_bakis_ay", 0)) + 1))
 
 
 def ay_gideri(ay: str, kisisel: dict) -> float:
