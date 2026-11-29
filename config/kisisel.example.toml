@@ -1,0 +1,25 @@
+# config/kisisel.example.toml — ŞABLON (Git'e girer, gerçek rakam içermez)
+# Kullanım: bu dosyayı config/kisisel.toml adıyla kopyala ve kendi rakamlarını yaz.
+# config/kisisel.toml .gitignore'dadır: maaş ve gider bilgilerin GitHub'a gitmez.
+
+[gelir]
+net_maas_tl = 0                 # aylık net maaş (her zamdan sonra güncelle)
+zam_ayi = [1, 7]                # maaş zammı yapılan aylar
+
+[giderler]
+# Değişken zorunlu giderler enflasyonla artar: her birkaç ayda bir güncelle.
+degisken_zorunlu_tl = 0         # aidat, ulaşım, faturalar, market...
+
+# Konut taksiti planı (senin payın). Her satır: o aydan itibaren geçerli tutar. bitis'ten sonra taksit yok.
+[giderler.taksit_plani]
+bitis = "2029-05"
+adimlar = [
+  { bas = "2026-12", tutar = 0 },
+  # { bas = "2027-03", tutar = 0 },
+]
+
+[bakiyeler]
+# Yalnızca BAŞLANGIÇ değerleri (Adım 5.2'den sonra güncel bakiye defterden hesaplanır)
+tampon_tl = 0                   # TL para piyasası fonu / mevduat
+cekirdek_bekleyen_tl = 0        # çekirdeğe ayrılmış, henüz dolara çevrilmemiş TL
+cekirdek_adet = 0               # VOO adedi (kesirli olabilir)
