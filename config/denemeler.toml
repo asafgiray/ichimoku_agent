@@ -133,3 +133,9 @@ eler: (a) yıllık net beklentisi negatif yıl sayısı azalır, (b) momentum - 
 Bilinen zayıflık: SMA200 gecikmeli (Ichimoku Tur 2'de etkisizdi); aylık kararla daha da gecikmeli.
 Bu tur sonuç görülmeden yazıldı; kapanacak aylar ÖNCEDEN hesaplanmadı.
 Kabul: docs/plan_b_momentum.md §5 (mutlak şartlar); Tur 6 ile yan yana. Durma kuralı ADR-028 geçerli."""
+sonuc = """RED (2026-11-29): 571 işlem | PF 1,10 [✗] | net +%0,74, %90 GA [-%1,42, +%3,02] [✗] | pozitif yıl 3/6 [✗] |
+momentum - rastgele -%0,86, GA [-%2,35, +%0,78] [✗]. Tur 6'nın HER ölçüsünden kötü. Hipotez (a) ve (b) tutmadı.
+Filtre 15 IS ayını kapattı (2018-11, 2019-01/02/06, 2020-03..05, 2022-03, 2022-05..11). Tur 6'da bu aylardaki
+157 giriş net +%8,5 kazanmıştı (2020: +%16): SMA200 gecikmesi tam dipten toparlanma girişlerini eledi. Yerlerine
+yeniden giriş dinamiğiyle gelen 71 yeni işlem net -%0,2 (rastgeleden -%3,8). Ichimoku Tur 2 ile aynı ders:
+aylık kararda SMA200 rejim filtresi koruma değil, gecikmeli bir dip satıcısı."""
