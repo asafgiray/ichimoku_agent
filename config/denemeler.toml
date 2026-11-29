@@ -113,3 +113,23 @@ farkı pozitife geçer (literatür: risk ayarlı momentum, daha az çöküş). E
 maliyetler AYNI. Kurala 2026-11-29'da kullanıcı onayıyla belgedeki sıradan önce alındı (rejim filtresi
 eşleşik kıyası doğrudan iyileştirmez). Kabul: docs/plan_b_momentum.md §5 (mutlak şartlar); Tur 6 ile yan yana raporlanır.
 Durma kuralı (ADR-028): önceden listelenen 3 turdan sonra rastgeleden iyi değilse momentum ailesi kapanır."""
+sonuc = """RED (2026-11-29): 671 işlem | PF 1,39 [✗] | net +%2,27, %90 GA [-%0,20, +%4,97] [✗] | pozitif yıl 4/6 [✓] |
+momentum - rastgele -%0,63, GA [-%1,99, +%0,80] [✗]. Hipotez (a) kısmen: stop oranı %32,4 -> %27,0; (b) tutmadı.
+Tur 6'ya göre de kötü: PF 1,41 -> 1,39, GA alt +%0,17 -> -%0,20. Sıra 1-10 hâlâ rastgeleden kötü (-%1,3).
+Oynaklık çeyreklerinde tekdüze ilişki yok (fark +%0,8 / +%1,3 / -%3,3 / -%1,4). Portföy 900 -> 610 $, DD -%62
+(49 işlem; gürültü). GÜÇ NOTU: ay bloklu fark GA yarı genişliği ~%1,7/işlem; IS örneklemi ancak işlem başına
+~%1,7'den büyük seçim avantajını ayırt edebilir. Taban Tur 6 olarak kalır (reddedilen tur taban olmaz)."""
+
+[tur8]
+strateji = "momentum"
+aciklama = "MOM-3: Tur 6 + piyasa rejimi filtresi (karar gününde SPY <= SMA200 ise o ay yeni giriş yok; çıkışlar aynı)"
+parametreler = { rejim = "spy_sma200" }
+referans = "tur6"
+min_pozitif_yil = 4
+hipotez = """Tek değişiklik: rejim filtresi; taban Tur 6 (Tur 7 reddedildi). Momentum çöküşleri literatürde ayı piyasası
+sonrası toparlanmalarda olur; bu dönemlerde SPY genellikle SMA200'ün altındadır. Tur 6'nın kötü yılları 2018 (-%5,0)
+ve 2022 (-%2,5), momentumun rastgeleye en çok yenildiği yıl 2020 (+%10,7'ye karşı +%14,5). Filtre bu girişleri
+eler: (a) yıllık net beklentisi negatif yıl sayısı azalır, (b) momentum - rastgele farkı pozitife geçer.
+Bilinen zayıflık: SMA200 gecikmeli (Ichimoku Tur 2'de etkisizdi); aylık kararla daha da gecikmeli.
+Bu tur sonuç görülmeden yazıldı; kapanacak aylar ÖNCEDEN hesaplanmadı.
+Kabul: docs/plan_b_momentum.md §5 (mutlak şartlar); Tur 6 ile yan yana. Durma kuralı ADR-028 geçerli."""

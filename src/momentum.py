@@ -12,6 +12,11 @@ OYNAKLIK AYARLI SKOR (Tur 7, skor = "mom_vol"):
     skor(t)  = mom(t) / sigma(t)
     skor = "mom" (varsayılan, Tur 6): skor = mom.
 
+REJİM FİLTRESİ (Tur 8, rejim = "spy_sma200"):
+    karar_tarihi'nde SPY kapanışı <= SPY SMA200 ise o ay YENİ GİRİŞ YOK (sinyal ve portföy düzeyi).
+    Eldeki işlemler etkilenmez: sıralar tampon çıkışı için her ay hesaplanmaya devam eder.
+    SMA200 henüz yoksa (ilk 199 bar) filtre uygulanmaz (bilinmiyor != ayı piyasası; Tur 2 ile aynı).
+
 SIRALAMA: Her ay, karar_tarihi'nde o ayın evrenindeki (aylik_evren) hisseler skora göre büyükten
 küçüğe sıralanır (1 = en güçlü). Skoru olmayan hisse sıralanmaz.
 
@@ -32,7 +37,8 @@ import pandas as pd
 
 VARSAYILAN = {"geri_bakis": 252, "atla": 21, "giris_sira": 30, "cikis_sira": 60,
               "felaket_stop": 0.15, "nominal_usd": 300.0, "portfoy_slot": 3, "sermaye_usd": 900.0,
-              "rastgele_cekilis": 20, "duyarlilik_komisyon_usd": 0.35, "skor": "mom"}
+              "rastgele_cekilis": 20, "duyarlilik_komisyon_usd": 0.35, "skor": "mom",
+              "rejim": "yok"}
 
 
 def parametreler() -> dict:
@@ -83,6 +89,23 @@ def aylik_siralar(fiyat: pd.DataFrame, evren: pd.DataFrame, p: dict = VARSAYILAN
     return m.sort_values(["ay", "sira"]).reset_index(drop=True)
 
 
+def kapali_aylar(spy: pd.DataFrame, takvim: pd.DataFrame, p: dict = VARSAYILAN) -> set[str]:
+    """rejim = 'spy_sma200': karar_tarihi kapanışında SPY <= SMA200 olan aylar (yeni giriş yok)."""
+    tur = p.get("rejim", "yok")
+    if tur == "yok":
+        return set()
+    if tur != "spy_sma200":
+        raise ValueError(f"Bilinmeyen rejim: {tur} (tanımlı: yok, spy_sma200)")
+    s = spy.sort_values("date").set_index("date")["close"]
+    sma = s.rolling(200, min_periods=200).mean()
+    kapali = set()
+    for r in takvim.itertuples():
+        t = pd.Timestamp(r.karar_tarihi)
+        if t in s.index and pd.notna(sma.get(t)) and s[t] <= sma[t]:
+            kapali.add(r.ay)
+    return kapali
+
+
 class IslemMotoru:
     """
     Kimlik başına günlük dizileri tutar; bir (kimlik, ay) girişinin işlem yolunu hesaplar.
@@ -110,6 +133,7 @@ class IslemMotoru:
                                     w["kullan_son"].to_numpy("datetime64[ns]")))
                         for k, w in pencereler.groupby("kimlik")}
         self._onbellek = {}
+        self.giris_kapali: set[str] = set()     # rejim filtresinin yeni girişi kapattığı aylar
 
     # ---- yardımcılar
     def indeks(self, k, tarih) -> int | None:
@@ -204,6 +228,8 @@ def sinyal_islemleri(motor: IslemMotoru, siralar: pd.DataFrame) -> pd.DataFrame:
     for k, g in adaylar.groupby("kimlik", sort=False):
         elde_bitis = None                        # açık işlemin çıkış tarihi
         for r in g.sort_values("ay").itertuples():
+            if r.ay in motor.giris_kapali:
+                continue
             gb = pd.Timestamp(r.gecerli_bas)
             if elde_bitis is not None and elde_bitis >= gb:
                 continue                         # hâlâ elde (tampon çıkışı gecerli_bas açılışındaysa da

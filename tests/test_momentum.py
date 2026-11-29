@@ -13,7 +13,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from backtest_momentum import SPY, egri_ozeti, kur, portfoy, sinyal_duzeyi   # noqa: E402
 from momentum import (VARSAYILAN, IslemMotoru, aylik_siralar, momentum_12_1,   # noqa: E402
-                      net_sonuc, oynaklik, sinyal_islemleri)
+                      kapali_aylar, net_sonuc, oynaklik, sinyal_islemleri)
 
 GUN = pd.bdate_range("2020-01-01", "2020-12-31")
 P = {**VARSAYILAN, "rastgele_cekilis": 3}
@@ -284,6 +284,43 @@ def test_oynaklik_siralamayi_degistirir():
     assert (s1["skor"] == s1["mom"]).all() and s1["vol"].isna().all(), "skor='mom' Tur 6 ile aynı kalmalı"
     print(f"✓ 14) skor=mom_vol: sakin hisse 1. (Tur 6 sırası: SAKIN {s1.loc['SAKIN', 'sira']}, "
           f"OYNAK {s1.loc['OYNAK', 'sira']}); skor=mom Tur 6 ile birebir")
+
+
+# ----------------------------------------------------------------------------- 5) Tur 8: rejim filtresi
+def test_rejim_aylari():
+    gunler = pd.bdate_range("2019-01-01", "2020-12-31")
+    n = len(gunler)
+    c = np.r_[np.linspace(100, 150, n - 200), np.linspace(150, 90, 200)]   # son 200 seans düşüş
+    spy = seri(SPY, c, gunler=gunler)
+    tk = takvim(gunler)
+    k = kapali_aylar(spy, tk, {**P, "rejim": "spy_sma200"})
+    s = spy.set_index("date")["close"]
+    sma = s.rolling(200).mean()
+    el = {r.ay for r in tk.itertuples() if pd.notna(sma[r.karar_tarihi]) and s[r.karar_tarihi] <= sma[r.karar_tarihi]}
+    assert k == el and len(k) > 0
+    assert all(a > "2019-11" for a in k), "SMA200 yokken (2019 ilk 199 bar) filtre uygulanmaz"
+    assert kapali_aylar(spy, tk, P) == set(), "rejim='yok' hiçbir ayı kapatmaz"
+    spy2 = spy.copy()
+    son_karar = tk.loc[tk["ay"] == "2020-06", "karar_tarihi"].iloc[0]
+    spy2.loc[spy2["date"] > son_karar, "close"] *= 10
+    assert {a for a in kapali_aylar(spy2, tk, {**P, "rejim": "spy_sma200"}) if a <= "2020-06"} == \
+        {a for a in k if a <= "2020-06"}, "gelecek SPY fiyatı geçmiş kararı değiştirmemeli"
+    print(f"✓ 15) rejim: SPY <= SMA200 olan {len(k)} ay kapalı; SMA200 yokken açık; look-ahead yok")
+
+
+def test_rejim_giris_keser_cikisi_kesmez():
+    s = siralar_el({"2020-03": {"A": 5, "B": 6}, "2020-04": {"A": 5, "B": 6}, "2020-05": {"A": 90, "B": 6},
+                    "2020-06": {"B": 90}})
+    f = [seri("A", np.full(len(GUN), 100.0)), seri("B", np.full(len(GUN), 100.0)), seri(SPY, np.full(len(GUN), 100.0))]
+    m = motor_kur(f, s)
+    m.giris_kapali = {"2020-04", "2020-05"}
+    t = sinyal_islemleri(m, s)
+    assert list(t["ay"]) == ["2020-03", "2020-03"]
+    a = t.set_index("kimlik")
+    assert a.loc["A", "cikis_tarihi"] == gun("2020-05"), "kapalı ayda da tampon çıkışı çalışmalı"
+    oz, pis = portfoy(m, s, P, {"komisyon": 0.0, "kayma": 0.0})
+    assert set(pis["ay"]) == {"2020-03"}, "kapalı aylarda portföy yeni slot doldurmaz"
+    print("✓ 16) rejim kapalıyken yeni giriş yok, eldeki işlem tamponla çıkmaya devam ediyor")
 
 
 if __name__ == "__main__":

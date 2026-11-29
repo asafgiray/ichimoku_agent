@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from momentum import IslemMotoru, aylik_siralar, net_sonuc, sinyal_islemleri   # noqa: E402
+from momentum import IslemMotoru, aylik_siralar, kapali_aylar, net_sonuc, sinyal_islemleri   # noqa: E402
 
 SPY = "SPY@guncel"
 ACILISTA = {"tampon", "stop_gap"}           # bu nedenlerle çıkış açılışta olur
@@ -47,6 +47,7 @@ def kur(fiyat: pd.DataFrame, evren: pd.DataFrame, temiz: pd.DataFrame, p: dict,
     uygun = temiz[temiz["durum"].isin(["temiz", "inceleme"])]
     takvim = evren[["ay", "karar_tarihi", "gecerli_bas"]].drop_duplicates("ay")
     motor = IslemMotoru(fiyat, siralar, uygun, p, takvim=takvim, donem_kesim=kesim is not None)
+    motor.giris_kapali = kapali_aylar(fiyat[fiyat["kimlik"] == SPY], takvim, p)
     return motor, siralar, evren
 
 
@@ -114,7 +115,7 @@ def portfoy(motor: IslemMotoru, siralar: pd.DataFrame, p: dict, maliyet: dict,
             else:
                 kalan.append(pos)
         elde = kalan
-        if ay not in siralar_ay or len(elde) >= slot:
+        if ay not in siralar_ay or len(elde) >= slot or ay in motor.giris_kapali:
             continue
         deger = nakit
         for pos in elde:
@@ -378,7 +379,7 @@ def main() -> None:
         bk = tomllib.load(f)["basari_kriteri"]
     kriter = {"pf_min": bk.get("profit_factor_min", 1.5), "islem_min": bk.get("toplam_islem_min", 1000)}
     print(f"DENEME {a.tur}: {d.get('aciklama', '')}\n  Hipotez: {d.get('hipotez', '-')}")
-    print(f"Ayarlar: skor = {p['skor']}, 12-1 momentum ({p['geri_bakis']}/{p['atla']}), giriş sıra <= {p['giris_sira']}, "
+    print(f"Ayarlar: skor = {p['skor']}, rejim = {p['rejim']}, 12-1 momentum ({p['geri_bakis']}/{p['atla']}), giriş sıra <= {p['giris_sira']}, "
           f"çıkış sıra > {p['cikis_sira']}, felaket stop %{100 * p['felaket_stop']:.0f}, "
           f"{p['nominal_usd']:.0f} $ nominal | komisyon {maliyet['komisyon']} $/emir, "
           f"kayma %{maliyet['kayma']}/taraf")
@@ -399,6 +400,9 @@ def main() -> None:
     motor, siralar, ev = kur(fiyat, evren, temiz, p, kesim=is_son)
     t = sinyal_duzeyi(motor, siralar, ev, p, maliyet)
     t["donem"] = "IS"
+    if p["rejim"] != "yok":
+        k = sorted(motor.giris_kapali)
+        print(f"Rejim filtresi: {len(k)} ayda yeni giriş kapalı -> {', '.join(k) if k else '-'}")
     oz, pis = portfoy(motor, siralar, p, maliyet)
     spy = spy_al_tut(motor, oz.index[0], oz.index[-1], p["sermaye_usd"], maliyet)
     ew = esit_agirlik_evren(motor, ev, p["sermaye_usd"], oz.index[0])
