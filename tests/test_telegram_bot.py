@@ -26,6 +26,9 @@ class SahteAPI:
     def gonder(self, chat_id, metin):
         self.giden.append((chat_id, metin))
 
+    def belge_gonder(self, chat_id, yol, aciklama=""):
+        self.giden.append((chat_id, f"[belge] {Path(yol).name}"))
+
     def guncellemeler(self, offset, timeout=50):
         g = [x for x in self.kuyruk if offset is None or x["update_id"] >= offset]
         self.kuyruk = []
@@ -166,6 +169,65 @@ def test_dinle_ayni_mesaji_iki_kez_islemez():
         assert d.bakiye()["tampon_tl"] == 36_500
     assert bot.durum()["son_update"] == 7
     print("✓ 8) dinleme döngüsü: güncelleme kimliği kaydedilir; aynı mesaj iki kez işlenmez")
+
+
+def test_zamanli_kontrol_ve_yedek():
+    saat = Saat(datetime(2026, 12, 5, 17, 0))              # cumartesi
+    bot, api, yol = kur("z", saat, tampon_tl=20_000)
+    assert bot.zamanli_isler() == []
+    saat.t = datetime(2026, 12, 5, 18, 30)
+    assert bot.zamanli_isler() == ["kontrol"] and bot.zamanli_isler() == []
+    saat.t = datetime(2026, 12, 6, 20, 15)                  # pazar akşamı
+    assert bot.zamanli_isler() == ["kontrol", "yedek"] and bot.zamanli_isler() == []
+    yedek = yol.parent / "yedek" / "defter_2026-12-06.sqlite"
+    with Defter(yedek) as d:
+        assert d.bakiye()["tampon_tl"] == 20_000
+    assert any("[belge] defter_2026-12-06.sqlite" in m for _, m in api.giden)
+    print("✓ 9) zamanlı işler: 18:00 sonrası günde bir kontrol; pazar 20:00 sonrası yedek + Telegram'a dosya")
+
+
+def test_yedek_rotasyon():
+    from yedek import yedek_al
+    dizin = Path(tempfile.mkdtemp())
+    with Defter(dizin / "d.sqlite") as d:
+        d.baslangic("2026-11-29", tampon_tl=1)
+    for i in range(15):
+        yedek_al(dizin / "d.sqlite", dizin / "y", tut=12, gun=datetime(2027, 1, 1 + i).date())
+    kalan = sorted(p.name for p in (dizin / "y").glob("*.sqlite"))
+    assert len(kalan) == 12 and kalan[0] == "defter_2027-01-04.sqlite"
+    print("✓ 10) yedek: en yeni 12 kopya saklanır, eskiler silinir")
+
+
+def test_belge_gonder_multipart():
+    import email
+    import urllib.request
+    from telegram_bot import TelegramAPI
+    dosya = Path(tempfile.mkdtemp()) / "defter_x.sqlite"
+    dosya.write_bytes(b"\x00SQLite\xffveri")
+    yakalanan = {}
+
+    class Cevap:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def read(self):
+            return b"{}"
+    eski = urllib.request.urlopen
+    urllib.request.urlopen = lambda req, timeout=0: (yakalanan.update(req=req), Cevap())[1]
+    try:
+        TelegramAPI("TOKEN").belge_gonder(111, dosya, "yedek")
+    finally:
+        urllib.request.urlopen = eski
+    req = yakalanan["req"]
+    assert req.full_url.endswith("/sendDocument")
+    mesaj = email.message_from_bytes(b"Content-Type: " + req.headers["Content-type"].encode() + b"\r\n\r\n" + req.data)
+    parcalar = {p.get_param("name", header="content-disposition"): p for p in mesaj.get_payload()}
+    assert parcalar["chat_id"].get_payload() == "111" and parcalar["caption"].get_payload() == "yedek"
+    assert parcalar["document"].get_payload(decode=True) == dosya.read_bytes()
+    print("✓ 11) Telegram'a dosya gönderimi: multipart gövdesi doğru (chat_id, açıklama, ikili dosya)")
 
 
 if __name__ == "__main__":

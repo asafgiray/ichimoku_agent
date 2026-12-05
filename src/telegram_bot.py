@@ -17,7 +17,7 @@ KOMUTLAR
   /evet  /hayir  /yardim  /kimim
   Sayılar: binlik ayırıcı KULLANMA. Ondalık için nokta ya da virgül olur (0,468 = 0.468).
 
-GÜNLÜK KONTROL (zamanlayıcı günde bir çalıştırır: --kontrol)
+GÜNLÜK KONTROL (bot açıkken her gün 18:00'den sonra bir kez kendiliğinden; elle: --kontrol)
   ayın 1-5'i, maaş kaydı yoksa -> maaş hatırlatması (ayda bir)
   ayın son 2 günü             -> fon bakiyesi hatırlatması (ayda bir)
   alım koşulu oluştuysa       -> alım önerisi (bekleyen tutar değiştikçe)
@@ -26,7 +26,8 @@ GÜNLÜK KONTROL (zamanlayıcı günde bir çalıştırır: --kontrol)
   kur/fiyat bayat             -> uyarı (günde bir)
 
 Kullanım:
-  python src/telegram_bot.py              # sürekli dinle (VPS'te servis olarak)
+  python src/telegram_bot.py              # sürekli dinle (VPS'te servis olarak); günlük kontrol ve
+                                          # pazar akşamı yedek kendiliğinden
   python src/telegram_bot.py --kontrol    # günlük kontrolü bir kez çalıştır ve bildir
 """
 from __future__ import annotations
@@ -49,6 +50,8 @@ from piyasa import Piyasa, PiyasaHatasi                        # noqa: E402
 KOK = Path(__file__).resolve().parent.parent
 DURUM_DOSYA = KOK / "data" / "bot_durum.json"
 ONAY_SURESI = timedelta(minutes=30)
+KONTROL_SAATI = 18          # günlük kontrol (TSİ); bot açıksa bu saatten sonra günde bir kez
+YEDEK_GUNU, YEDEK_SAATI = 6, 20   # pazar 20:00'den sonra haftada bir yedek + Telegram'a gönderim
 log = logging.getLogger("bot")
 
 YARDIM = """Komutlar:
@@ -91,6 +94,21 @@ class TelegramAPI:
     def gonder(self, chat_id: int, metin: str) -> None:
         for i in range(0, len(metin), 3900):                     # Telegram sınırı 4096
             self._istek("sendMessage", {"chat_id": chat_id, "text": metin[i:i + 3900]}, 30)
+
+    def belge_gonder(self, chat_id: int, yol: Path, aciklama: str = "") -> None:
+        """Dosya gönderir (multipart/form-data, harici kütüphane yok)."""
+        import urllib.request
+        import uuid
+        sinir = uuid.uuid4().hex
+        govde = b""
+        for ad, deger in (("chat_id", str(chat_id)), ("caption", aciklama)):
+            govde += (f"--{sinir}\r\nContent-Disposition: form-data; name=\"{ad}\"\r\n\r\n{deger}\r\n").encode()
+        govde += (f"--{sinir}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{yol.name}\"\r\n"
+                  "Content-Type: application/octet-stream\r\n\r\n").encode() + yol.read_bytes() + f"\r\n--{sinir}--\r\n".encode()
+        req = urllib.request.Request(self._url + "sendDocument", data=govde,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={sinir}"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            r.read()
 
 
 # ----------------------------------------------------------------------------- bot
@@ -287,6 +305,28 @@ class Bot:
             self.gonder(m)
         return mesajlar
 
+    # -- zamanlı işler (bot süreci içinde: ayrı zamanlayıcı ve dosya yarışı yok)
+    def zamanli_isler(self) -> list[str]:
+        simdi = self.simdi()
+        bugun = str(simdi.date())
+        yapilan = []
+        d = self.durum()
+        if simdi.hour >= KONTROL_SAATI and d.get("son_kontrol") != bugun:
+            d["son_kontrol"] = bugun
+            self.durum_yaz(d)
+            self.gunluk_kontrol()
+            yapilan.append("kontrol")
+        d = self.durum()
+        if simdi.weekday() == YEDEK_GUNU and simdi.hour >= YEDEK_SAATI and d.get("son_yedek") != bugun:
+            from yedek import yedek_al
+            d["son_yedek"] = bugun
+            self.durum_yaz(d)
+            yol = yedek_al(self.defter_yolu, self.defter_yolu.parent / "yedek", gun=simdi.date())
+            if self.yetkili is not None and hasattr(self.api, "belge_gonder"):
+                self.api.belge_gonder(self.yetkili, yol, f"Haftalık defter yedeği {bugun}. Saklaman yeterli.")
+            yapilan.append("yedek")
+        return yapilan
+
     # -- dinleme döngüsü
     def dinle(self, tur_sayisi: int | None = None) -> None:
         n = 0
@@ -300,6 +340,7 @@ class Bot:
                     self.durum_yaz(durum)                         # önce işaretle: aynı mesaj iki kez işlenmez
                     if "message" in g:
                         self.isle(g["message"])
+                self.zamanli_isler()
             except Exception:
                 log.exception("güncelleme alınamadı; 30 sn sonra yeniden")
                 time.sleep(30)

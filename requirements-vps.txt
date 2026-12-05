@@ -1,0 +1,5 @@
+# VPS'te yalnız Faz 5 sistemi çalışır (bot + defter + piyasa). Backtest paketleri gerekmez.
+pandas
+numpy
+alpaca-py
+python-dotenv

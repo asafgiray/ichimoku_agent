@@ -1,0 +1,21 @@
+# /etc/systemd/system/kova-bot.service — Faz 5 Telegram botu (günlük kontrol ve haftalık yedek dahil)
+[Unit]
+Description=Kova asistani Telegram botu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=kova
+WorkingDirectory=/home/kova/ichimoku_agent
+ExecStart=/home/kova/ichimoku_agent/.venv/bin/python src/telegram_bot.py
+Restart=always
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+# Güvenlik sıkılaştırma: bot yalnız proje klasörüne yazabilir
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/kova/ichimoku_agent/data /home/kova/ichimoku_agent/logs
+
+[Install]
+WantedBy=multi-user.target
