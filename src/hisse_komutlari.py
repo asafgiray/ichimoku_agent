@@ -76,13 +76,13 @@ def k_analiz(bot, arg: list[str]) -> str:
     s = _sembol(arg, "/analiz SEMBOL  (ör. /analiz AAPL)")
     r = hisse_tavsiye(bot, s)
     if r is None:
+        from fon_komutlari import _puanli, k_fon
         try:
-            from fon_komutlari import _puanli, k_fon
-            _, p = _puanli(bot)
-            if s in set(p["kod"]):
-                return f"{s} bir TEFAS fonu → fon analizi (/fon {s}):\n" + k_fon(bot, [s])
+            _, p = _puanli(bot)                     # TEFAS'a ulaşılamazsa yalnız bu adım atlanır
         except ValueError:
-            pass
+            p = None
+        if p is not None and s in set(p["kod"]):
+            return f"{s} bir TEFAS fonu → fon analizi (/fon {s}):\n" + k_fon(bot, [s])
         return f"{s} için veri bulunamadı. Sembolü kontrol et (ABD borsası, ör. AAPL, MSFT, VOO; fon için /fon KOD)."
     g, my, t, uye, bayat = r
     return rapor(s, g, my, t, uye, bayat)

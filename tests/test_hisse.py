@@ -185,7 +185,7 @@ def test_tek_sembol_ve_hatalar():
     bot.fon_veri = FonVeri(dizin / "anlik", lambda: ornek_liste(), bugun=lambda: saat.t.date(),
                            fiyat_getir=lambda k: [])
     f = bot.isle({**M, "text": "/analiz A7"})
-    assert "TEFAS fonu" in f and "kural fon-v0.2" in f
+    assert "TEFAS fonu" in f and "kural fon-v0.2" in f, f
     print("✓ 5) S&P dışı sembol tek başına çekilir; bilinmeyen sembol net mesaj; SAT'ta zarar-kes yok; "
           "'Anlamı' lehte/aleyhte bileşenleri sayar; kijun cümlesi fiyata göre; uyarılar ayrı bölümde; "
           "/analiz FONKODU -> fon raporu")
