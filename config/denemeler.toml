@@ -194,3 +194,19 @@ Ders: hedefe ulaşan işlemlerin kazancını zarar-kes ile kapanan %21 siliyor (
 Aynı günlerde rastgele hisse -%0,03: SMA5 hedefine dönüşün kendisi seçim avantajı üretmiyor. Kötü yıllar 2018 ve 2022
 (düşüş piyasası: SMA200 üstündeki hisse de düşüyor). Kısa vadeli dönüş etkisinin büyük ABD hisselerinde 2010 sonrası
 zayıfladığı bulgusuyla tutarlı."""
+
+[tur11]
+strateji = "kisa"
+aile = "ortalamaya_donus"
+aciklama = "MR-2: Tur 10 - zarar-kes (zarar-kes YOK; çıkış yalnız kapanış > SMA5 -> ertesi açılış ya da en geç 10 seans). Kullanıcı onayı 2026-12-06"
+parametreler = { rsi_esik = 10, stop_atr = 0.0, max_gun = 10 }
+referans = "tur10"
+min_pozitif_yil = 5
+hipotez = """Tek değişiklik: zarar-kes kaldırılır; taban Tur 10. Tur 10'da hedefe ulaşan işlemler (%78, +%1,36) ile zarar-kesle
+kapananlar (%21, ~-%4,9) birbirini sıfırladı. Aşırı satılmış hisse dönmeden önce sıkça biraz daha düşer; 2 x ATR zarar-kes
+dönüşten hemen önce satıyor olabilir (Connors-Alvarez kalıplarında zarar-kes yoktur; momentumda Tur 9 da aynı dersi verdi).
+Beklenen: zarar-kesle kapanan işlemlerin bir kısmı hedefe döner -> ortalama getiri ve PF yükselir. Zaman sınırı (10 seans)
+kayıp kuyruğunu sınırlar. Bilinen risk: tek işlemde kayıp sınırsız (raporda < -%10 / < -%20 sayıları ve en kötü %1 gösterilir).
+ONAY KAPSAMI: kullanıcı bu TESTİ onayladı; canlıda zarar-kessiz kullanım ayrı bir risk kararıdır.
+Kabul: Tur 10 ile aynı (§5, komisyonsuz, kayma %0,1/taraf, pozitif yıl >= 5/7). Tur 10 ile yan yana raporlanır."""
+sonuc = ""

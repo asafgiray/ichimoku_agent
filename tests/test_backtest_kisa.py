@@ -63,7 +63,16 @@ def test_ortalamaya_donus_yollari():
     assert r["neden"] == "zaman" and r["gun"] == 10 and r["cikis_i"] == 10, "en geç 10. seans kapanışı"
     r = islem_yolu(a, 0, 5, "ortalamaya_donus", MR, K)
     assert r["neden"] == "pencere_sonu" and r["cikis_i"] == 5
-    print("✓ 2) ortalamaya dönüş: SMA5 üstü kapanış -> ertesi açılış; gün içi / boşluklu zarar-kes; 10 seans; pencere sonu")
+    stopsuz = {**MR, "stop_atr": 0.0}
+    a = diziler(o=[0, 100, 95, 92, 96], h=[0, 101, 96, 93, 98], lo=[0, 94, 90, 88, 95], c=[0, 96, 92, 93, 97], atr=2,
+                sma5=[0, 99, 98, 96, 96.5])
+    r = islem_yolu(a, 0, 4, "ortalamaya_donus", stopsuz, K)
+    assert r["neden"] == "pencere_sonu" and r["cikis_i"] == 4, "zarar-kes YOK: -2 ATR'nin altı satış sebebi değil"
+    a = diziler(o=[0, 100, 95, 92, 96, 99], h=[0, 101, 96, 93, 98, 99], lo=[0, 94, 90, 88, 95, 98],
+                c=[0, 96, 92, 93, 97, 99], atr=2, sma5=[0, 99, 98, 96, 96.5, 97])
+    r = islem_yolu(a, 0, 5, "ortalamaya_donus", stopsuz, K)
+    assert r["neden"] == "hedef_sma5" and r["cikis"] == 99 and abs(r["stop_yuzde"] - 0.04) < 1e-12
+    print("✓ 2) ortalamaya dönüş: SMA5 üstü kapanış -> ertesi açılış; gün içi / boşluklu zarar-kes; 10 seans; pencere sonu; zarar-kes YOK ayarı")
 
 
 def test_kirilim_yollari():

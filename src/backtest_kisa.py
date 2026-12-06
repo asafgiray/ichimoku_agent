@@ -7,7 +7,8 @@ Kullanım (PC'de; veri data/fiyat, data/evren):
 
 KURALLAR (config/denemeler.toml; hepsi sinyal günü t KAPANIŞINDA bilinen değerlerle):
   ortalamaya_donus : evrende & kapanış > SMA200 & RSI(2) < rsi_esik
-      giriş t+1 açılış · zarar-kes = giriş açılışı − stop_atr × ATR14(t) (gün içi; açılış altındaysa açılıştan)
+      giriş t+1 açılış · zarar-kes = giriş açılışı − stop_atr × ATR14(t) (gün içi; açılış altındaysa açılıştan);
+      stop_atr = 0 -> zarar-kes YOK (R ölçeği için 2 × ATR kullanılır)
       hedef: kapanış > SMA5 -> ertesi açılışta sat · zaman: en geç max_gun. seans kapanışında sat
   zirve_kirilimi   : evrende & kapanış > önceki 252 seansın en yüksek kapanışı & önceki 20 seansta kırılım yok
       giriş t+1 açılış · zarar-kes = giriş − stop_atr × ATR · ara adım: gün içi yüksek giriş + basabas_atr × ATR'ye
@@ -91,7 +92,8 @@ def islem_yolu(a: dict, t: int, son_izin: int, aile: str, p: dict, kayma: float)
     atr0 = a["atr"][t]
     if not (np.isfinite(giris) and giris > 0 and np.isfinite(atr0) and atr0 > 0):
         return None
-    stop = giris - p["stop_atr"] * atr0
+    stop = giris - p["stop_atr"] * atr0 if p["stop_atr"] > 0 else -np.inf     # stop_atr = 0 -> zarar-kes YOK
+    r_atr = p["stop_atr"] if p["stop_atr"] > 0 else 2.0                          # R ölçeği: zarar-kes yoksa 2 x ATR
     hedef = giris + p["hedef_atr"] * atr0 if aile == "zirve_kirilimi" else np.nan
     basabas_seviye = giris + p.get("basabas_atr", 0) * atr0 if aile == "zirve_kirilimi" else np.nan
     basabas = False
@@ -129,8 +131,8 @@ def islem_yolu(a: dict, t: int, son_izin: int, aile: str, p: dict, kayma: float)
     giris_dolum, cikis_dolum = giris * (1 + kayma), cik_fiyat * (1 - kayma)
     getiri = cikis_dolum / giris_dolum - 1
     return {"sinyal_i": t, "giris_i": e, "cikis_i": cik_i, "giris": giris, "cikis": cik_fiyat, "neden": neden,
-            "gun": cik_i - e + 1, "getiri": getiri, "R": getiri / (p["stop_atr"] * atr0 / giris),
-            "stop_yuzde": p["stop_atr"] * atr0 / giris}
+            "gun": cik_i - e + 1, "getiri": getiri, "R": getiri / (r_atr * atr0 / giris),
+            "stop_yuzde": r_atr * atr0 / giris}
 
 
 # ----------------------------------------------------------------------------- panel
@@ -259,8 +261,9 @@ def rapor(t: pd.DataFrame, baslik: str, pf_min: float, islem_min: int, yil_esik:
     print(f"İşlem {len(t):,} · hisse {t['kimlik'].nunique()} · kazanma oranı %{100 * (g > 0).mean():.1f} · "
           f"PF {pf(g):.2f} · ort. getiri {_y(g.mean())} · medyan {_y(g.median())}")
     print(f"Ort. kazanç {_y(kaz.mean())} · ort. kayıp {_y(kay.mean())} · ort. R {t['R'].mean():+.3f} · "
-          f"ort. tutma {t['gun'].mean():.1f} seans · ort. risk (zarar-kes mesafesi) %{100 * t['stop_yuzde'].mean():.1f}")
-    print(f"En iyi {_y(g.max())} · en kötü {_y(g.min())} · < −%10 işlem: {(g < -0.10).sum()}")
+          f"ort. tutma {t['gun'].mean():.1f} seans · ort. R ölçeği (2xATR mesafesi) %{100 * t['stop_yuzde'].mean():.1f}")
+    print(f"En iyi {_y(g.max())} · en kötü {_y(g.min())} · < −%10 işlem: {(g < -0.10).sum()} · "
+          f"< −%20 işlem: {(g < -0.20).sum()} · en kötü %1'lik dilim ort. {_y(g[g <= g.quantile(0.01)].mean())}")
     print("Çıkış nedenleri: " + " · ".join(f"{k} %{100 * v:.0f} ({_y(t.loc[t['neden'] == k, 'getiri'].mean())})"
                                        for k, v in t["neden"].value_counts(normalize=True).items()))
     print(f"\nAynı günlerde: rastgele S&P hissesi {_y(t['rastgele_getiri'].mean())} · SPY {_y(t['spy_getiri'].mean())} · "
@@ -329,6 +332,14 @@ def main() -> None:
     t.to_parquet(cikti / f"islemler_{a.tur}_IS.parquet", index=False)
     rapor(t, f"ÖRNEKLEM İÇİ (IS) {is_bas.date()} -> {is_son.date()} — {a.tur} (veri IS sonunda kesildi)",
           pf_min, islem_min, yil_esik, islem_simdi=False)
+    ref = d.get("referans")
+    if ref and (cikti / f"islemler_{ref}_IS.parquet").exists() and len(t):
+        r = pd.read_parquet(cikti / f"islemler_{ref}_IS.parquet")
+        print(f"\nYAN YANA ({a.tur} | {ref}):")
+        for ad, x in ((a.tur, t), (ref, r)):
+            print(f"  {ad:<6} işlem {len(x):>6,} · kazanma %{100 * (x['getiri'] > 0).mean():4.1f} · PF {pf(x['getiri']):.2f} · "
+                  f"ort. {_y(x['getiri'].mean())} · − rastgele {_y((x['getiri'] - x['rastgele_getiri']).mean())} · "
+                  f"en kötü {_y(x['getiri'].min())} · tutma {x['gun'].mean():.1f}")
     if a.kasa_ac:
         tum = calistir(fiyat, eg, temiz, aile, p, kayma)
         oos = tum[pd.to_datetime(tum["sinyal_tarihi"]) >= oos_bas]
