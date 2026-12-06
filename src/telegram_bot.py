@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bicim import duz, esc, parcala                             # noqa: E402
 from piyasa import Piyasa, PiyasaHatasi                        # noqa: E402
 
 KOK = Path(__file__).resolve().parent.parent
@@ -62,8 +63,19 @@ class TelegramAPI:
         return self._istek("getUpdates", v, timeout + 20).get("result", [])
 
     def gonder(self, chat_id: int, metin: str) -> None:
-        for i in range(0, len(metin), 3900):                     # Telegram sınırı 4096
-            self._istek("sendMessage", {"chat_id": chat_id, "text": metin[i:i + 3900]}, 30)
+        """HTML mesaj (bicim.py). Uzunsa paragraf sınırından bölünür (sınır 4096). Telegram HTML'i
+        reddederse (400: kaçırılmamış karakter) aynı parça düz metin olarak yeniden gönderilir."""
+        import urllib.error
+        for parca in parcala(metin):
+            try:
+                self._istek("sendMessage", {"chat_id": chat_id, "text": parca, "parse_mode": "HTML",
+                                            "link_preview_options": {"is_disabled": True}}, 30)
+            except urllib.error.HTTPError as e:
+                if e.code != 400:
+                    raise
+                log.warning("HTML reddedildi, düz metin gönderiliyor: %s", e.read()[:200])
+                self._istek("sendMessage", {"chat_id": chat_id, "text": duz(parca),
+                                            "link_preview_options": {"is_disabled": True}}, 30)
 
     def belge_gonder(self, chat_id: int, yol: Path, aciklama: str = "") -> None:
         """Dosya gönderir (multipart/form-data, harici kütüphane yok) — ör. haftalık rapor dosyası."""
@@ -83,7 +95,7 @@ class TelegramAPI:
 
 # ----------------------------------------------------------------------------- temel komutlar
 def k_yardim(bot: "Bot", arg: list[str]) -> str:
-    satirlar = ["Komutlar:"] + [f"{ad} — {aciklama}" for ad, (_, aciklama) in sorted(bot.komutlar.items())]
+    satirlar = ["<b>Komutlar</b>"] + [f"{ad} — {esc(aciklama)}" for ad, (_, aciklama) in sorted(bot.komutlar.items())]
     return "\n".join(satirlar)
 
 
@@ -99,7 +111,7 @@ def k_durum(bot: "Bot", arg: list[str]) -> str:
         s.append(f"  Veri: USD/TRY {k.deger:.4f} [{k.tarih}{', BAYAT' if k.bayat else ''}] | "
                  f"VOO {f.deger:.2f} $ [{f.tarih}{', BAYAT' if f.bayat else ''}]")
     except PiyasaHatasi as e:
-        s.append(f"  ⚠ Piyasa verisi alınamadı: {e}")
+        s.append(f"  ⚠ Piyasa verisi alınamadı: {esc(e)}")
     return "\n".join(s)
 
 
@@ -161,7 +173,7 @@ class Bot:
             try:
                 cevap = self.komutlar[komut][0](self, arg)
             except (ValueError, PiyasaHatasi) as e:
-                cevap = f"Yapılmadı: {e}"
+                cevap = f"Yapılmadı: {esc(e)}"
             except Exception as e:                                # bot asla çökmesin
                 log.exception("komut hatası")
                 cevap = f"Beklenmeyen hata: {type(e).__name__}. Ayrıntı logs/bot.log'da."

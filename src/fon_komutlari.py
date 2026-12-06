@@ -11,6 +11,7 @@ import sqlite3
 
 import pandas as pd
 
+from bicim import esc, i
 from fon_analiz import KURAL, puanla, rapor, tara
 from fon_veri import FonVeri, FonVeriHatasi
 from tavsiye_kaydi import TavsiyeKaydi
@@ -47,7 +48,7 @@ def k_fon(bot, arg: list[str]) -> str:
     satir = p[p["kod"] == kod]
     if satir.empty:
         benzer = p[p["kod"].str.startswith(kod[:2])]["kod"].head(8).tolist()
-        return f"{kod} bulunamadı." + (f" Benzer kodlar: {', '.join(benzer)}" if benzer else "")
+        return f"{esc(kod)} bulunamadı." + (f" Benzer kodlar: {esc(', '.join(benzer))}" if benzer else "")
     s = satir.iloc[0]
     _, kayit = _kaynak(bot)
     t = kayit.al_ya_da_hesapla("fon", kod, veri_gunu, KURAL, lambda: {
@@ -59,7 +60,7 @@ def k_fon(bot, arg: list[str]) -> str:
 
 def k_fon_tara(bot, arg: list[str]) -> str:
     veri_gunu, p = _puanli(bot)
-    return f"Veri günü {veri_gunu}\n" + tara(p, " ".join(arg) if arg else None)
+    return tara(p, " ".join(arg) if arg else None) + "\n" + i(f"TEFAS verisi {veri_gunu[8:10]}.{veri_gunu[5:7]}")
 
 
 def g_fon_gunluk(bot) -> list[str]:

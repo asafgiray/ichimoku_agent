@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from bicim import EMOJI, esc, i, sayi, skor, yuzde
 from haber import HaberAnaliz, HaberHatasi, bolum
 from hisse_analiz import KURAL, gostergeler, momentum_dagilimi, puanla, rapor, yuzdelik
 from hisse_veri import HisseVeri, HisseVeriHatasi
@@ -86,7 +87,7 @@ def k_analiz(bot, arg: list[str]) -> str:
             return f"{s} bir TEFAS fonu → fon analizi (/fon {s}):\n" + k_fon(bot, [s])
         return f"{s} için veri bulunamadı. Sembolü kontrol et (ABD borsası, ör. AAPL, MSFT, VOO; fon için /fon KOD)."
     g, my, t, uye, bayat = r
-    return rapor(s, g, my, t, uye, bayat) + "\n" + "\n".join(_haber_satirlari(bot, s, kisa=True))
+    return rapor(s, g, my, t, uye, bayat) + "\n\n" + "\n".join(_haber_satirlari(bot, s, kisa=True))
 
 
 def _haber(bot) -> HaberAnaliz:
@@ -98,21 +99,21 @@ def _haber(bot) -> HaberAnaliz:
 def _haber_satirlari(bot, sembol: str, kisa: bool) -> list[str]:
     """Haber bölümü; haber tarafındaki hiçbir hata analizi bozmaz."""
     try:
-        return bolum(_haber(bot).ozet(sembol), kisa)
+        return bolum(_haber(bot).ozet(sembol), kisa, sembol)
     except HaberHatasi as e:
-        return [f"Haberler: şu an alınamadı ({e}). Biraz sonra yeniden dene."]
+        return [f"📰 Haberler şu an alınamadı ({esc(e)}). Biraz sonra yeniden dene."]
     except Exception as e:                                  # beklenmeyen: logla, analizi yine ver
         import logging
         logging.getLogger(__name__).exception("haber bölümü")
-        return [f"Haberler: beklenmeyen hata ({type(e).__name__})."]
+        return [f"📰 Haberler: beklenmeyen hata ({type(e).__name__})."]
 
 
 def k_haber(bot, arg: list[str]) -> str:
     s = _sembol(arg, "/haber SEMBOL  (ör. /haber NVDA)")
-    satir = [f"{s} — haber özeti"] + _haber_satirlari(bot, s, kisa=False)
+    satir = [f"<b>{s}</b> — haber özeti", ""] + _haber_satirlari(bot, s, kisa=False)
     try:
         n, usd = _haber(bot).aylik_maliyet()
-        satir.append(f"Bu ay {n} özet · tahmini maliyet ${usd:.3f}".replace(".", ","))
+        satir += ["", i(f"Bu ay {n} özet · tahmini maliyet ${usd:.3f}".replace(".", ","))]
     except Exception:
         pass
     return "\n".join(satir)
@@ -173,36 +174,40 @@ def k_cikar(bot, arg: list[str]) -> str:
 def k_liste(bot, arg: list[str]) -> str:
     d = izleme_oku(_izleme_yolu(bot))
     if not d["hisse"] and not d["fon"]:
-        return "İzleme listen boş. Ekle: /ekle AAPL · /ekle fon AU1"
-    out = []
+        return "İzleme listen boş.\nEkle: /ekle AAPL · /ekle fon AU1"
+    out = ["<b>İzleme listem</b>"]
     if d["hisse"]:
-        out.append(f"Hisseler (kural {KURAL}):")
+        out += ["", f"<b>Hisseler</b> <i>({KURAL})</i>"]
+        son_gun = None
         for s in d["hisse"]:
             r = hisse_tavsiye(bot, s)
             if r is None:
-                out.append(f"  {s:<6} veri yok")
+                out.append(f"⚪ <b>{s}</b> veri yok")
                 continue
             g, _, t, _, _ = r
-            out.append(f"  {t['etiket']:<3} {s:<6} {int(t['skor']):+d} · {g['kapanis']:,.2f} $ · "
-                       f"20 seans {g['d20'] * 100:+.1f}% · veri {g['tarih']}".replace(".", ","))
+            son_gun = g["tarih"]
+            out.append(f"{EMOJI[t['etiket']]} <b>{s}</b> {t['etiket']} {skor(t['skor'])} · {sayi(g['kapanis'])} $ · "
+                       f"20 seans {yuzde(g['d20'])}")
+        if son_gun:
+            out.append(i(f"veri {son_gun[8:10]}.{son_gun[5:7]} kapanışı"))
     if d["fon"]:
         from fon_analiz import KURAL as FON_KURAL
         from fon_komutlari import _kaynak as fon_kaynak, _puanli
         veri_gunu, p = _puanli(bot)
         _, kayit = fon_kaynak(bot)
-        out.append(f"Fonlar (kural {FON_KURAL}, veri {veri_gunu}):")
+        out += ["", f"<b>Fonlar</b> <i>({FON_KURAL}, veri {veri_gunu[8:10]}.{veri_gunu[5:7]})</i>"]
         for kod in d["fon"]:
             sat = p[p["kod"] == kod]
             if sat.empty:
-                out.append(f"  {kod:<6} TEFAS'ta yok")
+                out.append(f"⚪ <b>{esc(kod)}</b> TEFAS'ta yok")
                 continue
             s = sat.iloc[0]
             t = kayit.al_ya_da_hesapla("fon", kod, veri_gunu, FON_KURAL, lambda s=s: {
                 "etiket": s["etiket"], "skor": float(s["skor"]),
                 "ayrinti": {k: (None if pd.isna(s[k]) else float(s[k])) for k in ("g1a", "g3a", "g6a", "g1y", "gyb")}})
-            g1a = "—" if pd.isna(s["g1a"]) else f"{s['g1a']:+.1f}%".replace(".", ",")
-            out.append(f"  {t['etiket']:<3} {kod:<6} {int(t['skor']):+d} · 1 ay {g1a} · {s['sinif']}")
-    out.append("Ayrıntı: /analiz SEMBOL · /fon KOD")
+            out.append(f"{EMOJI[t['etiket']]} <b>{esc(kod)}</b> {t['etiket']} {skor(t['skor'])} · 1 ay "
+                       f"{yuzde(None if pd.isna(s['g1a']) else s['g1a'] / 100)} · {esc(s['sinif'])}")
+    out += ["", "Ayrıntı: /analiz SEMBOL · /fon KOD"]
     return "\n".join(out)
 
 

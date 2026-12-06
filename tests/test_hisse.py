@@ -163,8 +163,8 @@ def test_gun_ici_kararlilik():
         cevap.append(bot.isle({**M, "text": "/analiz h19"}))
         istek_sayisi.append(len(cagri))
     assert cevap[0] == cevap[1] == cevap[2], "aynı gün üç sorgu aynı cevap"
-    assert "veri 2026-12-07 kapanışı" in cevap[0], "seans içi yarım bar (12-08) kullanılmaz"
-    assert "TAVSİYE: AL (skor +5" in cevap[0] and "ilk hesaplama 09:05" in cevap[0]
+    assert "07.12 kapanışı" in cevap[0], "seans içi yarım bar (12-08) kullanılmaz"
+    assert "<b>H19 · AL</b>" in cevap[0] and "skor +5/5" in cevap[0] and "ilk hesaplama 09:05" in cevap[0]
     panel_cagrisi = len(cagri)
     assert istek_sayisi == [5, 5, 5] and len(liste_cagri) == 1, "panel (421 sembol = 5 grup) ve liste günde bir kez"
     # bot yeniden başlasa bile (yeni nesne) aynı gün aynı cevap: disk önbelleği + kayıt
@@ -173,7 +173,7 @@ def test_gun_ici_kararlilik():
     # ABD kapanışı yerleşti -> yeni veri günü, yeni (etiketli) kayıt
     saat.t = datetime(2026, 12, 9, 1, 45)
     yeni = bot.isle({**M, "text": "/analiz H19"})
-    assert "veri 2026-12-08 kapanışı" in yeni and len(bot.tavsiye_kaydi.gecmis("hisse", "H19")) == 2
+    assert "08.12 kapanışı" in yeni and len(bot.tavsiye_kaydi.gecmis("hisse", "H19")) == 2
     print("✓ 4) /analiz 09:05, 13:00, 21:30 -> üç AYNI cevap, panel bir kez çekildi; yeniden başlatmada da aynı; "
           "ABD kapanışı yerleşince yeni veri günü")
 
@@ -183,27 +183,27 @@ def test_tek_sembol_ve_hatalar():
     bar_getir, cagri = sahte_kaynak()
     bot = _bot(dizin, saat, bar_getir)
     k = bot.isle({**M, "text": "/analiz KISA"})
-    assert "S&P 500 dışı" in k and "TAVSİYE: TUT" in k and "geçmiş yetersiz" in k
+    assert "S&amp;P 500 dışı" in k and "<b>KISA · TUT</b>" in k and "geçmiş yetersiz" in k
     assert "bulunamadı" in bot.isle({**M, "text": "/analiz YOKK"})
     assert "Kullanım" in bot.isle({**M, "text": "/analiz"})
     assert "Kullanım" in bot.isle({**M, "text": "/analiz a;b"})
     s = bot.isle({**M, "text": "/analiz H00"})
-    assert "TAVSİYE: SAT" in s and "Zarar-kes" not in s
+    assert "<b>H00 · SAT</b>" in s and "Zarar-kes" not in s
     a = bot.isle({**M, "text": "/analiz H19"})
-    assert "Zarar-kes önerisi" in a and "Kijun" in a
+    assert "Zarar-kes:" in a and "Kijun" in a
     assert "lehte: uzun trend, orta trend, ichimoku, trend gücü, momentum" in a
-    assert "Gerekçe (skor):" in s and "(−1)" in s and "skor −5" in s
+    assert "<b>Neden?</b>" in s and "❌ Uzun trend" in s and "skor −5/5" in s
     # gösterge metni: fiyat kijun'un altındaysa "altına inerse" denmez
     from hisse_analiz import rapor
     g = gostergeler(VERI[VERI["sembol"] == "H10"], VERI[VERI["sembol"] == "SPY"])
     g.update(kapanis=g["kijun"] * 0.9, spy_sma200_ustu=False)
     m = rapor("H10", g, 0.5, {"etiket": "TUT", "skor": 0, "hesaplanma": ""}, True)
     assert "fiyat zaten bunun altında" in m and "altına inerse" not in m
-    uy = m.index("Uyarılar:")
-    assert m.index("Piyasa geneli") > uy > m.index("Gerekçe"), "piyasa uyarısı gerekçe bölümünde değil"
+    uy = m.index("<b>Dikkat</b>")
+    assert m.index("Piyasa geneli") > uy > m.index("Neden?"), "piyasa uyarısı gerekçe bölümünde değil"
     # /analiz bir TEFAS fon koduna -> fon raporu
     f = bot.isle({**M, "text": "/analiz A7"})
-    assert "TEFAS fonu" in f and "kural fon-v0.2" in f, f
+    assert "TEFAS fonu" in f and "fon-v0.2" in f and "<b>A7 · AL</b>" in f, f
     print("✓ 5) S&P dışı sembol tek başına çekilir; bilinmeyen sembol net mesaj; SAT'ta zarar-kes yok; "
           "'Anlamı' lehte/aleyhte bileşenleri sayar; kijun cümlesi fiyata göre; uyarılar ayrı bölümde; "
           "/analiz FONKODU -> fon raporu")
@@ -220,8 +220,8 @@ def test_ag_hatasi_bayat():
     saat.t = datetime(2026, 12, 9, 9, 0)
     bot2 = _bot(dizin, saat, bozuk)
     m = bot2.isle({**M, "text": "/analiz H19"})
-    assert "Güncel veri alınamadı" in m and "veri 2026-12-07" in m and "TAVSİYE: AL" in m
-    assert ilk.split("\n")[1].split(" · ilk")[0] == m.split("\n")[1].split(" · ilk")[0], "aynı veri günü -> aynı kayıt"
+    assert "Güncel veri alınamadı" in m and "07.12 kapanışı" in m and "· AL</b>" in m
+    assert ilk.split("\n")[0] == m.split("\n")[0], "aynı veri günü -> aynı kayıt (başlık ve skor aynı)"
     bos = _bot(Path(tempfile.mkdtemp()), saat, bozuk)
     assert "Yapılmadı" in bos.isle({**M, "text": "/analiz H19"})
     print("✓ 6) Alpaca'ya ulaşılamazsa son panel kullanılır ve ⚠ ile işaretlenir; hiç veri yoksa açık hata")
@@ -239,7 +239,7 @@ def test_izleme_listesi_ve_gunluk_gorev():
     assert "eklendi" in bot.isle({**M, "text": "/ekle fon a7"})
     assert "bulunamadı" in bot.isle({**M, "text": "/ekle fon QQQ"})
     liste = bot.isle({**M, "text": "/liste"})
-    assert "AL  H19" in liste and "TUT KISA" in liste and "AL  A7" in liste, liste
+    assert "🟢 <b>H19</b> AL +5" in liste and "🟡 <b>KISA</b> TUT" in liste and "🟢 <b>A7</b> AL +6" in liste, liste
     assert "çıkarıldı" in bot.isle({**M, "text": "/cikar KISA"})
     assert "yok" in bot.isle({**M, "text": "/cikar KISA"})
     assert "KISA" not in bot.isle({**M, "text": "/liste"})
@@ -264,7 +264,7 @@ def test_hatali_sembol_grubu_bozmaz():
             raise ValueError("invalid symbol: Z007")
         return bar_getir(semboller, bas, bit)
     bot = _bot(dizin, saat, secici)
-    assert "TAVSİYE: AL" in bot.isle({**M, "text": "/analiz H19"})
+    assert "<b>H19 · AL</b>" in bot.isle({**M, "text": "/analiz H19"})
     assert "H19" in set(bot.hisse_veri.panel()[1]["sembol"])
     print("✓ 8) API tek bir hatalı sembol yüzünden grubu reddederse grup bölünür; diğer semboller gelir")
 

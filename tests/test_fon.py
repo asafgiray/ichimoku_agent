@@ -140,8 +140,8 @@ def test_bot_komutlari_uc_sorgu():
         cevaplar.append(bot.isle({**m, "text": "/fon a7"}))
     assert cevaplar[0] == cevaplar[1] == cevaplar[2] and len(cagri) == 1
     assert fiyat_cagri == ["A7"], "fiyat geçmişi günde bir kez çekilir"
-    assert "Yıllık oynaklık" in cevaplar[0] and "yükselen eğilim" in cevaplar[0]
-    assert "TAVSİYE: AL (skor +6" in cevaplar[0] and "ilk hesaplama 09:05" in cevaplar[0]
+    assert "Oynaklık" in cevaplar[0] and "yükselen" in cevaplar[0]
+    assert "<b>A7 · AL</b>" in cevaplar[0] and "skor +6/6" in cevaplar[0] and "ilk hesaplama 09:05" in cevaplar[0]
     t = bot.isle({**m, "text": "/fon_tara altın"})
     assert "A7" in t and "AL" in t
     assert "eşleşen fon yok" in bot.isle({**m, "text": "/fon_tara uzay"})
@@ -155,7 +155,7 @@ def test_bot_komutlari_uc_sorgu():
 def test_tara_metni():
     p = puanla(normallestir(ornek_liste()))
     t = tara(p, "para")
-    assert "'para'" in t and "AL 0" in t
+    assert "'para'" in t and "AL 0" in t and "Sınıflar" not in t
     assert "nakit park yeri" in t
     print("✓ 7) /fon_tara metni: sayım (AL/TUT/SAT), en yüksek skorlular; para piyasası notu")
 
@@ -211,7 +211,7 @@ def test_fiyat_olculeri_ve_hata():
     assert fv.fiyat_gecmisi("A7") is None
     p = puanla(normallestir(ornek_liste())).set_index("kod", drop=False)
     m = rapor(p.loc["A7"], "2026-12-07", {"etiket": "AL", "skor": 6, "hesaplanma": ""}, None)
-    assert "alınamadı" in m and "TAVSİYE: AL" in m
+    assert "alınamadı" in m and "· AL</b>" in m
     sic = p.loc["A7"].copy()
     sic["g1a"] = 63.3
     sic["kategori"] = "Serbest Şemsiye Fonu"

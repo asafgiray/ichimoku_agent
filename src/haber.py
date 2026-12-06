@@ -27,6 +27,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
+from bicim import duz, esc, i
 from hisse_veri import ET, TSI, veri_kesimi
 
 KOK = Path(__file__).resolve().parent.parent
@@ -59,7 +60,8 @@ Kurallar:
 - Türkçe, sade ve kısa yaz; şirket ve ürün adlarını çevirme.
 - "ton": haberlerin şirketin işleri ve hisseye bakış üzerindeki genel yönü: olumlu, olumsuz, karışık ya da nötr.
 Yalnızca şu JSON'u döndür, başka hiçbir şey yazma:
-{"ton": "olumlu|olumsuz|karışık|nötr", "ozet": "en fazla 3 cümle", "onemli": ["GG.AA — tek cümle", "... en fazla 3 madde"]}"""
+{"ton": "olumlu|olumsuz|karışık|nötr", "ozet": "en fazla 3 kısa cümle (toplam 60 kelimeyi geçme)", \
+"onemli": ["GG.AA — tek kısa cümle", "... en fazla 3 madde"]}"""
 
 
 class HaberHatasi(RuntimeError):
@@ -90,7 +92,7 @@ def _alpaca_haber_getir(sembol: str, bas: datetime, bit: datetime) -> list[dict]
     return out
 
 
-def _anthropic_cagir(sistem: str, metin: str, model: str, en_fazla_token: int = 600) -> tuple[str, int, int]:
+def _anthropic_cagir(sistem: str, metin: str, model: str, en_fazla_token: int = 1500) -> tuple[str, int, int]:
     """Claude Messages API (HTTPS, ek paket yok). Dönüş: (metin, girdi token, çıktı token)."""
     import os
     import urllib.error
@@ -158,9 +160,16 @@ def coz(metin: str) -> dict:
         d = json.loads(m.group(0)) if m else {}
     except json.JSONDecodeError:
         d = {}
+    if not d and metin.lstrip().startswith("{"):
+        # Kesilmiş JSON (çıktı sınırı): alanları tek tek kurtar; yarım cümle '…' ile biter
+        t = re.search(r'"ton"\s*:\s*"([^"]*)"', metin)
+        o = re.search(r'"ozet"\s*:\s*"((?:[^"\\]|\\.)*)("?)', metin, re.S)
+        d = {"ton": t.group(1) if t else "", "onemli": re.findall(r'"(\d\d\.\d\d[^"]*)"', metin)}
+        if o:
+            d["ozet"] = o.group(1).replace('\\"', '"') + ("" if o.group(2) else "…")
     ton = str(d.get("ton", "")).strip().lower()
     return {"ton": ton if ton in TONLAR else "belirsiz",
-            "ozet": str(d.get("ozet") or metin).strip()[:600],
+            "ozet": str(d.get("ozet") or metin).strip()[:900],
             "onemli": [str(x)[:200] for x in (d.get("onemli") or [])][:3]}
 
 
@@ -192,6 +201,11 @@ class HaberAnaliz:
         with sqlite3.connect(self.yol) as db:
             r = db.execute("SELECT model, ton, ozet, haberler, hesaplanma FROM haber_ozetleri WHERE sembol=? AND kesim=?",
                            (sembol, kesim)).fetchone()
+        if r and r[0] and r[1] == "belirsiz" and json.loads(r[2] or "{}").get("ozet", "").lstrip().startswith("{"):
+            # 6.3 ilk sürümündeki kesilmiş-JSON hatasıyla kaydedilmiş özet: sil, yeniden üret (bir kerelik onarım)
+            with sqlite3.connect(self.yol) as db:
+                db.execute("DELETE FROM haber_ozetleri WHERE sembol=? AND kesim=?", (sembol, kesim))
+            r = None
         if r:
             return {"kesim": kesim, "model": r[0], "ton": r[1], **json.loads(r[2] or "{}"),
                     "haberler": json.loads(r[3] or "[]"), "hesaplanma": r[4], "yeni": False}
@@ -251,27 +265,36 @@ def _tarih_tsi(iso: str) -> str:
         return iso[:10]
 
 
-def bolum(o: dict, kisa: bool = True) -> list[str]:
-    """Rapora eklenecek 'Haberler' satırları. kisa=True: /analiz içinde; False: /haber (başlık + bağlantı)."""
+TON_EMOJI = {"olumlu": "📈", "olumsuz": "📉", "karışık": "↔️", "nötr": "⚪"}
+
+
+def bolum(o: dict, kisa: bool = True, sembol: str = "") -> list[str]:
+    """Rapora eklenecek HTML 'Haberler' satırları. kisa=True: /analiz içinde; False: /haber (başlık + bağlantı)."""
     haberler = o.get("haberler", [])
-    out = [f"Haberler (son {VARSAYILAN['pencere_gun']} gün, {len(haberler)} haber"
-           + (f", ton: {o['ton'].upper()}" if o.get("ton") else "") + "):"]
+    ton = o.get("ton")
+    ust = f"📰 <b>Haberler</b> <i>(son {VARSAYILAN['pencere_gun']} gün, {len(haberler)} haber)</i>"
+    out = [ust]
+    if ton and ton in TONLAR:
+        out.append(f"{TON_EMOJI[ton]} Ton: <b>{esc(ton.upper())}</b>")
     if o.get("model"):
-        out.append(f"  {o['ozet']}")
-        out += [f"  • {m}" for m in o.get("onemli", [])]
+        out.append(esc(o["ozet"]))
+        out += [f"• {esc(m)}" for m in o.get("onemli", [])]
     elif o.get("not"):
-        out.append(f"  ({o['not']})")
+        out.append(i(o["not"]))
     if kisa and o.get("model"):
         pass                                             # özet yeterli; başlıklar /haber'de
     elif kisa:
-        out += [f"  - {_tarih_tsi(h['tarih'])} {h['baslik'][:110]}" for h in haberler[:5]]
+        out += [f"• {_tarih_tsi(h['tarih'])} {esc(h['baslik'][:110])}" for h in haberler[:5]]
     else:
+        out += ["", "<b>Başlıklar</b>"]
         for h in haberler[:8]:
-            out.append(f"  - {_tarih_tsi(h['tarih'])} {h['baslik'][:110]}" + (f" ({h['kaynak']})" if h.get("kaynak") else ""))
-            if h.get("url"):
-                out.append(f"    {h['url']}")
+            baslik = esc(h["baslik"][:110])
+            if h.get("url", "").startswith("http"):
+                baslik = f'<a href="{esc(h["url"])}">{baslik}</a>'
+            out.append(f"• {_tarih_tsi(h['tarih'])} {baslik}" + (f" <i>({esc(h['kaynak'])})</i>" if h.get("kaynak") else ""))
     if o.get("model"):
-        out.append("  Not: haber özeti bilgi amaçlıdır, tavsiye skorunu değiştirmez." + (" Başlıklar: /haber SEMBOL" if kisa else ""))
+        out.append(i("Haber özeti bilgi amaçlıdır, tavsiye skorunu değiştirmez.")
+                   + (f" Başlıklar: /haber {esc(sembol)}" if kisa and sembol else ""))
     return out
 
 
@@ -281,7 +304,7 @@ if __name__ == "__main__":
     for s in (sys.argv[1:] or ["NVDA"]):
         h = HaberAnaliz()
         try:
-            print("\n".join([f"{s.upper()} — haber özeti"] + bolum(h.ozet(s), kisa=False)))
+            print(duz("\n".join([f"{s.upper()} — haber özeti"] + bolum(h.ozet(s), kisa=False, sembol=s))))
         except HaberHatasi as e:
             print(f"{s}: {e}")
     n, usd = HaberAnaliz().aylik_maliyet()

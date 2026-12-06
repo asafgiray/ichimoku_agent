@@ -27,6 +27,8 @@ import re
 import numpy as np
 import pandas as pd
 
+from bicim import EMOJI, b, baslik, esc, i, isaret, pre, sayi, skor, tablo_sayi, yuzde
+
 KURAL = "fon-v0.2"
 DONEMLER = [("g3a", "3 ay"), ("g6a", "6 ay"), ("g1y", "1 yıl")]
 AL_ESIK, SAT_ESIK, MIN_KATEGORI = 4, -3, 5
@@ -119,81 +121,104 @@ def fiyat_olculeri(f: pd.DataFrame) -> dict:
     return o
 
 
-def _fiyat_bolumu(f: pd.DataFrame | None) -> list[str]:
-    if f is None or len(f) < 2:
-        return ["Fiyat geçmişi: şu an alınamadı (TEFAS); tavsiye dönem getirilerine dayanıyor."]
-    o = fiyat_olculeri(f)
-    def y(x):
-        return "—" if pd.isna(x) else (f"{'−' if x < 0 else '+'}%{abs(x):.1f}").replace(".", ",")
+def _trend_metni(o: dict) -> str:
     t = []
     if o["ort50_ustu"] is not None:
-        t.append(f"fiyat 50 günlük ortalamanın {'üstünde' if o['ort50_ustu'] else 'altında'}")
+        t.append(f"fiyat 50g ortalamanın {'üstünde' if o['ort50_ustu'] else 'altında'}")
     if o["ort50_200_ustu"] is not None:
-        t.append("50g ortalama 200g'nin " + ("üstünde (yükselen eğilim)" if o["ort50_200_ustu"] else "altında (düşen eğilim)"))
-    oyn = "—" if pd.isna(o["oynaklik"]) else f"%{o['oynaklik']:.1f}".replace(".", ",")
-    return [f"Fiyat geçmişi ({o['gun']} gün, {o['bas']} → {o['son']}):",
-            f"  Yıllık oynaklık {oyn} · En büyük düşüş {y(o['maks_dusus'])} · Zirveye uzaklık {y(o['zirve_uzaklik'])}"
-            f" · Son 20 gün {y(o['d20'])}",
-            f"  Trend: {'; '.join(t) if t else 'yeterli geçmiş yok'}"]
+        t.append("50g ortalama 200g'nin " + ("üstünde (yükselen)" if o["ort50_200_ustu"] else "altında (düşen)"))
+    return "; ".join(t) if t else "yeterli geçmiş yok"
+
+
+def _fiyat_bolumu(f: pd.DataFrame | None) -> list[str]:
+    if f is None or len(f) < 2:
+        return [b("Fiyat"), i("Fiyat geçmişi şu an alınamadı (TEFAS); tavsiye dönem getirilerine dayanıyor.")]
+    o = fiyat_olculeri(f)
+    def y(x):
+        return yuzde(None if pd.isna(x) else x / 100)
+    oyn = "—" if pd.isna(o["oynaklik"]) else yuzde(o["oynaklik"] / 100, isaretli=False)
+    return [f"<b>Fiyat</b> <i>({o['gun']} gün)</i>",
+            f"Oynaklık {oyn}/yıl · en büyük düşüş {y(o['maks_dusus'])}",
+            f"Zirveye uzaklık {y(o['zirve_uzaklik'])} · son 20 gün {y(o['d20'])}",
+            f"Trend: {_trend_metni(o)}"]
 
 
 def _y(x) -> str:
     return "  —  " if pd.isna(x) else f"{x:+6.1f}".replace(".", ",")
 
 
+def _getiri_tablosu(s: pd.Series) -> str:
+    def h(x):
+        return f"{tablo_sayi(x):>6}"
+    satir = [f"{'':7}{'1 ay':>6}{'3 ay':>6}{'6 ay':>6}{'1 yıl':>6}",
+             f"{'Fon':7}{h(s['g1a'])}{h(s['g3a'])}{h(s['g6a'])}{h(s['g1y'])}",
+             f"{'Sınıf':7}{'':6}{h(s['kat_med_g3a'])}{h(s['kat_med_g6a'])}{h(s['kat_med_g1y'])}",
+             f"{'Para p.':7}{'':6}{h(s['ppf_med_g3a'])}{h(s['ppf_med_g6a'])}{h(s['ppf_med_g1y'])}"]
+    return pre(satir)
+
+
 def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | None = None) -> str:
+    """Telegram HTML raporu (bicim.py). Tavsiye kayıttan gelir (günlük kararlılık)."""
     s = satir
     risk = "?" if pd.isna(s["risk"]) else int(s["risk"])
     ilk = kayit.get("hesaplanma", "")[11:16]
-    out = [f"{s['kod']} — {s['unvan']}",
-           f"TEFAS kategorisi: {s['kategori']} → kıyas sınıfı: {s['sinif']} ({int(s['sinif_sayisi'])} fon) · Risk: {risk}/7",
-           f"TAVSİYE: {kayit['etiket']} (skor {int(kayit['skor']):+d} / ±6) · kural {KURAL} · veri {veri_gunu}"
-           + (f" · ilk hesaplama {ilk}" if ilk else ""),
-           "Getiri (%)        1 ay   3 ay   6 ay  1 yıl  yılbaşı",
-           f"  Fon            {_y(s['g1a'])} {_y(s['g3a'])} {_y(s['g6a'])} {_y(s['g1y'])} {_y(s['gyb'])}",
-           f"  Sınıf med.            {_y(s['kat_med_g3a'])} {_y(s['kat_med_g6a'])} {_y(s['kat_med_g1y'])}",
-           f"  Para piy. med.        {_y(s['ppf_med_g3a'])} {_y(s['ppf_med_g6a'])} {_y(s['ppf_med_g1y'])}",
-           *_fiyat_bolumu(fiyat),
-           "Gerekçe (skor):"]
+    gun = f"{veri_gunu[8:10]}.{veri_gunu[5:7]}" if len(veri_gunu) >= 10 else veri_gunu
+    out = [baslik(kayit["etiket"], s["kod"], kayit["skor"], 6),
+           esc(s["unvan"]),
+           i(f"{s['sinif']} sınıfı ({int(s['sinif_sayisi'])} fon) · risk {risk}/7 · veri {gun} · {KURAL}"
+             + (f" · ilk hesaplama {ilk}" if ilk else "")),
+           "",
+           "<b>Getiri (%)</b> <i>— sınıf ve para piyasası medyanıyla</i>",
+           _getiri_tablosu(s),
+           "",
+           "<b>Neden?</b>"]
     for g, ad in DONEMLER:
         if pd.isna(s[g]):
-            out.append(f"  {ad}: veri yok (0)")
+            out.append(f"➖ {ad}: veri yok")
             continue
-        yuzde = s[f"yuzde_{g}"]
-        dilim = (f"sınıfında üst %{max(1, round(100 * (1 - yuzde)))}" if pd.notna(yuzde) else "sınıf küçük")
-        ppf_txt = ("para piyasası sınıfı (eşik uygulanmaz)" if s["sinif"] == PPF
-                   else f"risksiz eşiğe göre {_y(s[f'ppf_fark_{g}']).strip()} puan")
-        out.append(f"  {ad}: {dilim} ({s[f'sira_{g}']:+d}) · {ppf_txt} ({s[f'ppf_{g}']:+d})")
+        yz = s[f"yuzde_{g}"]
+        if pd.notna(yz):
+            out.append(f"{isaret(s[f'sira_{g}'])} {ad}: sınıfında "
+                       + (f"üst %{max(1, round(100 * (1 - yz)))}" if yz >= 0.5 else f"alt %{max(1, round(100 * yz))}"))
+        else:
+            out.append(f"➖ {ad}: sınıf küçük, sıralama yok")
+        if s["sinif"] != PPF:
+            fark = s[f"ppf_fark_{g}"]
+            out.append(f"{isaret(s[f'ppf_{g}'])} {ad}: para piyasasını "
+                       + (f"{sayi(abs(fark), 1)} puan geçiyor" if fark >= 0 else f"{sayi(abs(fark), 1)} puan gerisinde"))
     if s["kisa_gecmis"]:
-        out.append("  Not: 6 ay ve 1 yıl getirisi yok (yeni fon) → değerlendirme için TUT.")
+        out.append("➖ 6 ay ve 1 yıl getirisi yok (yeni fon) → değerlendirme için TUT")
+    out += ["", *_fiyat_bolumu(fiyat)]
+    dikkat = []
     if fiyat is not None and len(fiyat) >= 50:
         o = fiyat_olculeri(fiyat)
         if kayit["etiket"] == "AL" and o["ort50_ustu"] is False:
-            out.append("  Dikkat: skor güçlü ama fiyat son dönemde 50 günlük ortalamanın altına inmiş; "
-                       "alım için trendin yeniden yukarı dönmesini beklemek daha temkinli olur.")
+            dikkat.append("Skor güçlü ama fiyat 50 günlük ortalamanın altına inmiş; almak için trendin "
+                          "yeniden yukarı dönmesini beklemek daha temkinli.")
         if kayit["etiket"] == "SAT" and o["ort50_ustu"] is True:
-            out.append("  Not: skor zayıf ama fiyat son dönemde 50 günlük ortalamanın üstüne çıkmış; toparlanma başlamış olabilir.")
+            dikkat.append("Skor zayıf ama fiyat 50 günlük ortalamanın üstüne çıkmış; toparlanma başlamış olabilir.")
     sicrama = max([x for x in (s["g1a"], fiyat_olculeri(fiyat)["d20"] if fiyat is not None and len(fiyat) > 20 else np.nan)
                    if pd.notna(x)], default=np.nan)
     if pd.notna(sicrama) and sicrama >= 30:
-        out.append(f"  Dikkat: son 1 ayda olağandışı yükseliş (+%{sicrama:.0f}). Böyle sıçramaların ardından sert geri "
-                   "çekilmeler sık görülür; tek seferde değil parça parça ve küçük tutarla almak daha temkinli.")
+        dikkat.append(f"Son 1 ayda olağandışı yükseliş (+%{sicrama:.0f}). Böyle sıçramaların ardından sert geri "
+                      "çekilmeler sık görülür; tek seferde değil, parça parça ve küçük tutarla al.")
     if s["sinif"] == "Serbest":
-        out.append("  Not: geniş 'Serbest' türü, stratejisi adından anlaşılmıyor; içeriğini Midas'ta 'Fon Detayları'ndan "
-                   "kontrol et.")
+        dikkat.append("Geniş 'Serbest' türü: stratejisi adından anlaşılmıyor; Midas'ta 'Fon Detayları'na bak.")
     if "serbest" in tr_kucuk(str(s["kategori"])) or "serbest" in tr_kucuk(str(s["unvan"])):
-        out.append("  Not: Serbest fon → nitelikli yatırımcıya yöneliktir; Midas'ta alım şartı (ör. yatırımcı beyanı, "
-                   "asgari tutar) çıkabilir, alımdan önce kontrol et.")
+        dikkat.append("Serbest fon → nitelikli yatırımcıya yöneliktir; Midas'ta alım şartı (yatırımcı beyanı, "
+                      "asgari tutar) çıkabilir.")
     if risk != "?" and risk >= 6:
-        out.append("  Risk 6–7: sert düşüşler olağan; kısa vadeli para için uygun değil.")
+        dikkat.append("Risk 6–7: sert düşüşler olağan; kısa vadede ihtiyacın olacak para için uygun değil.")
+    if dikkat:
+        out += ["", "<b>Dikkat</b>"] + [f"⚠️ {esc(d)}" for d in dikkat]
     anlam = {"AL": "kendi sınıfında güçlü ve risksiz getiriyi (para piyasası) geçiyor",
              "SAT": "risksiz getirinin gerisinde ve/veya sınıfında zayıf: parayı burada tutmanın gerekçesi zayıf",
              "TUT": "belirgin bir üstünlük ya da zayıflık yok"}[kayit["etiket"]]
     if s["sinif"] == PPF:
         anlam = ("para piyasası fonu = nakit park yeri (AL/SAT değil, TUT); sınıfının "
                  + ("üst" if kayit["skor"] >= 2 else "alt" if kayit["skor"] <= -2 else "orta") + " diliminde")
-    out.append(f"Anlamı: {anlam}.")
-    out.append(f"Kural {KURAL} henüz test edilmedi; isabeti karnede canlı ölçülüyor.")
+    out += ["", f"💡 <b>Anlamı:</b> {esc(anlam)}.",
+            i(f"Kural {KURAL} henüz test edilmedi; isabeti karnede canlı ölçülüyor.")]
     return "\n".join(out)
 
 
@@ -212,22 +237,35 @@ def tara(p: pd.DataFrame, filtre: str | None = None, n: int = 10) -> str:
             d = d[d["kategori"].map(lambda k: kat in tr_kucuk(k)) | d["unvan"].map(lambda u: f in tr_kucuk(str(u)))]
         if d.empty:
             siniflar = sorted(p["sinif"].unique())
-            return f"'{filtre}' ile eşleşen fon yok. Sınıflar:\n" + "\n".join(f"  • {k}" for k in siniflar)
+            return f"'{esc(filtre)}' ile eşleşen fon yok. Sınıflar:\n" + "\n".join(f"• {esc(k)}" for k in siniflar)
     sayim = d["etiket"].value_counts()
     siniflar = sorted(d["sinif"].unique())
     kapsam = ("sınıf: " + ", ".join(siniflar)) if len(siniflar) <= 3 else f"{len(siniflar)} sınıf"
-    bas = (f"{'Tüm fonlar' if not filtre else repr(filtre) + ' (' + kapsam + ')'}: {len(d)} fon · "
-           f"AL {sayim.get('AL', 0)} · TUT {sayim.get('TUT', 0)} · SAT {sayim.get('SAT', 0)} (kural {KURAL})")
+    ust = ("Tüm fonlar" if not filtre else f"'{filtre}' ({kapsam})")
     en = d.sort_values(["skor", "g6a"], ascending=False).head(n)
-    satir = [bas, f"En yüksek skorlu {len(en)} fon:"]
+    satir = [f"<b>{esc(ust)}</b>",
+             f"{len(d)} fon · 🟢 AL {sayim.get('AL', 0)} · 🟡 TUT {sayim.get('TUT', 0)} · 🔴 SAT {sayim.get('SAT', 0)}",
+             i(f"kural {KURAL}"), "", f"<b>En yüksek skorlu {len(en)} fon</b>"]
     for _, r in en.iterrows():
         risk = "?" if pd.isna(r["risk"]) else int(r["risk"])
-        satir.append(f"  {r['etiket']:<3} {r['kod']:<4} {r['skor']:+d} · 6a {_y(r['g6a']).strip()} · "
-                     f"1y {_y(r['g1y']).strip()} · risk {risk} · {r['sinif']} · {r['unvan'][:30]}")
+        satir.append(f"{EMOJI[r['etiket']]} <b>{esc(r['kod'])}</b> {skor(r['skor'])} · 6 ay {tablo_sayi(r['g6a'])} · "
+                     f"1 yıl {tablo_sayi(r['g1y'])} · risk {risk}")
+        satir.append(f"      {esc(_kisa_ad(r['unvan']))}")
     if (d["sinif"] == PPF).all():
-        satir.append("  Para piyasası fonları nakit park yeridir: en fazla TUT alır; listede en iyi getirenler üstte.")
-    satir.append("Ayrıntı: /fon KOD")
+        satir += ["", i("Para piyasası fonları nakit park yeridir: en fazla TUT alır; en iyi getirenler üstte.")]
+    satir += ["", "Ayrıntı: /fon KOD"]
     return "\n".join(satir)
+
+
+def _kisa_ad(unvan: str, n: int = 38) -> str:
+    """'X PORTFÖY ... FONU (HİSSE SENEDİ YOĞUN FON)' -> baş harfleri büyük, parantez ve 'PORTFÖY' atılmış kısa ad."""
+    u = re.sub(r"\(.*?\)", "", str(unvan)).replace(" PORTFÖY", "").strip()
+    def bas_buyuk(w: str) -> str:
+        k = tr_kucuk(w)
+        return ({"i": "İ", "ı": "I"}.get(k[0], k[0].upper()) + k[1:]) if k else k
+    kisaltma = {"BİST", "ABD", "TL", "AB", "ETF", "USD", "EUR", "ESG", "BYF", "S&P", "İMKB"}
+    u = " ".join(w if (w in kisaltma or any(c.isdigit() for c in w)) else bas_buyuk(w) for w in u.split())
+    return u if len(u) <= n else u[: n - 1] + "…"
 
 
 if __name__ == "__main__":

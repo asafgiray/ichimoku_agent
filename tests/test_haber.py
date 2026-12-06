@@ -86,13 +86,33 @@ def test_cozumleme_ve_istem():
           "istemde haber özeti 300 karakterle sınırlı ve <haberler> içinde (veri, talimat değil)")
 
 
+def test_kesik_json_ve_onarim():
+    """Sunucuda görülen hata: Türkçe çıktı 600 token sınırında kesildi, ham JSON kullanıcıya gitti."""
+    kesik = '{"ton": "karışık", "ozet": "Yasal baskı öne çıkıyor; öte yandan ürün lansmanları sürüyor. Genel tablo, yas'
+    d = coz(kesik)
+    assert d["ton"] == "karışık" and d["ozet"].endswith("yas…") and not d["ozet"].startswith("{")
+    # eski hatalı kayıt (ton 'belirsiz', özet ham JSON) bir kez silinip yeniden üretilir
+    h, saat, c = kur()
+    import sqlite3
+    from hisse_veri import veri_kesimi
+    with sqlite3.connect(h.yol) as db:
+        db.execute("INSERT INTO haber_ozetleri VALUES (?,?,?,?,?,?,?,?,?)",
+                   ("NVDA", veri_kesimi(saat()).isoformat(), "claude-haiku-5-5", "belirsiz",
+                    json.dumps({"ozet": kesik, "onemli": [], "not": ""}), "[]", 0, 0, "2026-12-08T09:00:00"))
+    o = h.ozet("NVDA")
+    assert o["ton"] == "olumsuz" and c["claude"] == 1, "bozuk kayıt onarıldı"
+    h.ozet("NVDA")
+    assert c["claude"] == 1, "onarım bir kez; sonra kayıttan"
+    print("✓ 2a) kesilmiş JSON'dan ton ve özet kurtarılır (yarım cümle '…'); eski bozuk kayıt bir kez yeniden üretilir")
+
+
 def test_gun_ici_kararlilik():
     h, saat, cagri = kur()
     sonuc = []
     for saat.t in (datetime(2026, 12, 8, 9, 5), datetime(2026, 12, 8, 13, 0), datetime(2026, 12, 8, 21, 30)):
         sonuc.append(bolum(h.ozet("nvda")))
     assert sonuc[0] == sonuc[1] == sonuc[2] and cagri["haber"] == 1 and cagri["claude"] == 1
-    assert "ton: OLUMSUZ" in sonuc[0][0] and "Talep zayıfladı" in sonuc[0][1]
+    assert "Ton: <b>OLUMSUZ</b>" in sonuc[0][1] and "Talep zayıfladı" in sonuc[0][2]
     assert cagri["pencere"][1].isoformat() == "2026-12-07T17:30:00-05:00"
     h2 = HaberAnaliz(h.yol, None, None, anahtar_var=lambda: True, simdi=saat, ayar=VARSAYILAN)
     assert bolum(h2.ozet("NVDA")) == sonuc[0], "yeniden başlatmada da aynı (kayıttan)"
@@ -190,17 +210,17 @@ def test_bot_entegrasyonu():
     h.simdi = saat
     bot.haber_analiz = h
     a = bot.isle({**th.M, "text": "/analiz H19"})
-    assert "TAVSİYE: AL" in a and "Haberler (son 7 gün, 2 haber, ton: OLUMSUZ)" in a and "/haber SEMBOL" in a
+    assert "<b>H19 · AL</b>" in a and "(son 7 gün, 2 haber)" in a and "Ton: <b>OLUMSUZ</b>" in a and "/haber H19" in a
     assert "tavsiye skorunu değiştirmez" in a
     m = bot.isle({**th.M, "text": "/haber h19"})
-    assert "https://ornek/1" in m and "Bu ay 1 özet" in m and c["claude"] == 1
+    assert '<a href="https://ornek/1">' in m and "Bu ay 1 özet" in m and c["claude"] == 1
     assert "/haber" in KOMUTLAR
 
     def bozuk(*a):
         raise ConnectionError("yok")
     bot.haber_analiz = HaberAnaliz(dizin / "t2.sqlite", bozuk, None, simdi=saat, ayar=VARSAYILAN)
     a2 = bot.isle({**th.M, "text": "/analiz H19"})
-    assert "TAVSİYE: AL" in a2 and "Haberler: şu an alınamadı" in a2, "haber hatası analizi bozmaz"
+    assert "<b>H19 · AL</b>" in a2 and "Haberler şu an alınamadı" in a2, "haber hatası analizi bozmaz"
     print("✓ 7) bot: /analiz sonunda kısa haber özeti, /haber başlık + bağlantı + aylık maliyet; "
           "haber kaynağı çökerse analiz yine verilir")
 
