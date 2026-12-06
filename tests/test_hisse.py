@@ -128,7 +128,8 @@ def _bot(dizin, saat, bar_getir, metin_cagri=None):
         return UYE_CSV
     bot = Bot(API(), 111, dizin / "durum.json", piyasa=object(), komutlar={**hk.KOMUTLAR, **fk.KOMUTLAR},
               gorevler={"gunluk": hk.GOREVLER["gunluk"]}, simdi=saat)
-    bot.hisse_veri = HisseVeri(dizin / "hisse", bar_getir, metin, lambda: "url", simdi=saat, bekleme_sn=0)
+    bot.hisse_veri = HisseVeri(dizin / "hisse", bar_getir, metin, lambda: "url", simdi=saat, bekleme_sn=0,
+                               anlik_getir=lambda s: {})
     bot.tavsiye_kaydi = TavsiyeKaydi(dizin / "t.sqlite", simdi=saat)
     bot.izleme_yolu = dizin / "izleme.json"
     # Fon kaynağı da sahte: test ASLA gerçek TEFAS'a bağlanmaz ve gerçek data/ klasörüne yazmaz

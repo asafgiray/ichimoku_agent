@@ -211,17 +211,17 @@ def rapor(sembol: str, g: dict, mom_yuzde: float, kayit: dict, uye: bool, bayat:
                        ("günlük kapanış bunun altına inerse trend zayıflıyor demektir." if k >= g["kijun"] else
                         "fiyat zaten bunun altında → kısa vadeli trend zayıf; yeniden üstüne çıkması beklenmeli."))
     bulut = "—" if pd.isna(g["bulut_ust"]) else f"{_sayi(g['bulut_alt'])}–{_sayi(g['bulut_ust'])}"
-    tablo = [f"{'Kapanış':<12}{_sayi(k)} $",
-             f"{'SMA 50/200':<12}{_sayi(g['sma50'])} / {_sayi(g['sma200'])}",
-             f"{'Bulut':<12}{bulut}",
-             f"{'Tenkan/Kijun':<12} {_sayi(g['tenkan'])} / {_sayi(g['kijun'])}",
-             f"{'ADX · RSI':<12}{_sayi(g['adx'], 0)} · {_sayi(g['rsi'], 0)}",
-             f"{'ATR':<12}{_sayi(g['atr'])} $ ({_yz(g['atr'] / k).lstrip('+')})",
-             f"{'52h zirve':<12}{_yz(g['zirve52'])}",
-             f"{'20 seans':<12}{_yz(g['d20'])}",
-             f"{'Oynaklık':<12}{_yz(g['vol'], 0).lstrip('+')} yıllık",
-             f"{'Hacim':<12}{_sayi(g['hacim_orani'], 1)}× ortalama",
-             f"{"SPY'a göre":<12}{_yz(g['rg_63'])} (3 ay)"]
+    tablo = [f"{'Kapanış':<13}{_sayi(k)} $",
+             f"{'SMA 50/200':<13}{_sayi(g['sma50'])} / {_sayi(g['sma200'])}",
+             f"{'Bulut':<13}{bulut}",
+             f"{'Tenkan/Kijun':<13}{_sayi(g['tenkan'])} / {_sayi(g['kijun'])}",
+             f"{'ADX · RSI':<13}{_sayi(g['adx'], 0)} · {_sayi(g['rsi'], 0)}",
+             f"{'ATR':<13}{_sayi(g['atr'])} $ ({_yz(g['atr'] / k).lstrip('+')})",
+             f"{'52h zirve':<13}{_yz(g['zirve52'])}",
+             f"{'20 seans':<13}{_yz(g['d20'])}",
+             f"{'Oynaklık':<13}{_yz(g['vol'], 0).lstrip('+')} yıllık",
+             f"{'Hacim':<13}{_sayi(g['hacim_orani'], 1)}× ortalama",
+             f"{"SPY'a göre":<13}{_yz(g['rg_63'])} (3 ay)"]
     out += ["", "<b>Göstergeler</b>", pre(tablo),
             "", f"💡 <b>Anlamı:</b> {esc(_anlam(etiket, bilesen))}.",
             i(f"Kural {KURAL} henüz test edilmedi; isabeti karnede canlı ölçülüyor.")]

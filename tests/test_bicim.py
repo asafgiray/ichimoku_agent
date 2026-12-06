@@ -62,6 +62,8 @@ def test_butun_komutlar_gecerli_html():
     dizin, saat = Path(tempfile.mkdtemp()), th.Saat()
     bar_getir, _ = th.sahte_kaynak()
     bot = th._bot(dizin, saat, bar_getir)
+    import rapor_komutlari
+    bot.komutlar.update(rapor_komutlari.KOMUTLAR)
 
     def liste():
         L = ornek_liste()
@@ -79,7 +81,7 @@ def test_butun_komutlar_gecerli_html():
     komutlar = ["/yardim", "/analiz H19", "/analiz H00", "/analiz KISA", "/analiz A5", "/analiz YOKK", "/analiz",
                 "/haber H19", "/fon A5", "/fon A7", "/fon P0", "/fon YNI", "/fon ZZZ", "/fon_tara", "/fon_tara para",
                 "/fon_tara altın", "/fon_tara uzay", "/ekle H19", "/ekle fon A5", "/ekle fon QQQ", "/liste",
-                "/cikar H19", "/bilinmeyen"]
+                "/cikar H19", "/bilinmeyen", "/tara", "/karne"]
     for k in komutlar:
         m = bot.isle({**th.M, "text": k})
         ok, neden = gecerli_mi(m)

@@ -12,6 +12,7 @@ GÜVENLİK
 
 ZAMANLAYICI (bot süreci içinde; ayrı cron yok, dosya yarışı yok)
   saatlik : her saat başından sonra bir kez
+  sabah   : pazartesi–cumartesi SABAH_SAAT'ten sonra bir kez
   gunluk  : her gün GUNLUK_SAAT'ten sonra bir kez
   haftalik: her HAFTALIK_GUN, HAFTALIK_SAAT'ten sonra bir kez
   Görevler Bot(..., gorevler={"gunluk": [fn, ...]}) ile verilir; fn(bot) -> list[str] (gönderilecek mesajlar).
@@ -36,7 +37,8 @@ from piyasa import Piyasa, PiyasaHatasi                        # noqa: E402
 
 KOK = Path(__file__).resolve().parent.parent
 DURUM_DOSYA = KOK / "data" / "bot_durum.json"
-GUNLUK_SAAT = 18                       # TSİ; ABD seansı açıkken gün içi verisi de olur
+GUNLUK_SAAT = 18                       # TSİ; karne kayıtları (yedek; asıl kayıt sabah görevinde)
+SABAH_SAAT = (9, 30)                   # TSİ; pazartesi–cumartesi sabah özeti (pazar: haftalık rapor)
 HAFTALIK_GUN, HAFTALIK_SAAT = 6, 20    # pazar 20:00
 log = logging.getLogger("bot")
 
@@ -102,7 +104,7 @@ def k_yardim(bot: "Bot", arg: list[str]) -> str:
 def k_durum(bot: "Bot", arg: list[str]) -> str:
     d = bot.durum()
     s = [f"Bot çalışıyor. Başlangıç: {bot.baslangic:%Y-%m-%d %H:%M}"]
-    for tur in ("saatlik", "gunluk", "haftalik"):
+    for tur in ("saatlik", "sabah", "gunluk", "haftalik"):
         n = len(bot.gorevler.get(tur, []))
         s.append(f"  {tur}: {n} görev | son çalışma: {d.get('son_' + tur, '—')}")
     try:
@@ -130,7 +132,7 @@ class Bot:
         self.api, self.yetkili, self.durum_yolu = api, yetkili_id, Path(durum_yolu)
         self.piyasa = piyasa or Piyasa()
         self.komutlar = {**TEMEL_KOMUTLAR, **(komutlar or {})}
-        self.gorevler = {"saatlik": [], "gunluk": [], "haftalik": [], **(gorevler or {})}
+        self.gorevler = {"saatlik": [], "sabah": [], "gunluk": [], "haftalik": [], **(gorevler or {})}
         self.simdi = simdi
         self.baslangic = simdi()
 
@@ -185,6 +187,9 @@ class Bot:
         """Bu türün şu anki dönem anahtarı (vadesi gelmediyse None)."""
         if tur == "saatlik":
             return f"{simdi:%Y-%m-%d %H}"
+        if tur == "sabah":
+            return (f"{simdi:%Y-%m-%d}" if simdi.weekday() != 6 and (simdi.hour, simdi.minute) >= SABAH_SAAT
+                    else None)
         if tur == "gunluk":
             return f"{simdi:%Y-%m-%d}" if simdi.hour >= GUNLUK_SAAT else None
         if tur == "haftalik":
@@ -194,7 +199,9 @@ class Bot:
     def zamanli_isler(self) -> list[str]:
         simdi = self.simdi()
         yapilan = []
-        for tur in ("saatlik", "gunluk", "haftalik"):
+        for tur in ("saatlik", "sabah", "gunluk", "haftalik"):
+            if not self.gorevler.get(tur):
+                continue                                          # görevi olmayan tür işaretlenmez
             anahtar = self._vade(tur, simdi)
             d = self.durum()
             if anahtar is None or d.get("son_" + tur) == anahtar:
@@ -240,8 +247,9 @@ def main() -> None:
     kid = os.getenv("TELEGRAM_KULLANICI_ID", "").strip()
     import fon_komutlari
     import hisse_komutlari
+    import rapor_komutlari
     komutlar, gorevler = {}, {}
-    for m in (hisse_komutlari, fon_komutlari):
+    for m in (hisse_komutlari, fon_komutlari, rapor_komutlari):
         komutlar.update(m.KOMUTLAR)
         for tur, liste in m.GOREVLER.items():
             gorevler.setdefault(tur, []).extend(liste)

@@ -102,3 +102,13 @@ son 7 gün → gün içinde sabit; (sembol, kesim) başına bir özet, `haber_oz
 (olumlu/olumsuz/karışık/nötr) kaydedilir ama **skora girmez**; isabeti karnede ölçülür, kanıtlanırsa sonraki
 kural sürümüne aday olur. Anahtar yoksa / günlük sınır dolduysa yalnız başlıklar (kaydedilmez).
 Fonlar için haber kaynağı yok (TEFAS/KAP'ın açık haber arayüzü yok); kapsam dışı.
+
+### Zamanlanmış raporlar ve karne (2026-12-06, Adım 6.4)
+- **Sabah (pzt–cmt 09:30 TSİ):** karne kayıtları + izleme listesi (🔄 tavsiyesi değişenler) + S&P 500 özeti
+  (AL/TUT/SAT sayısı, yeni AL / yeni SAT, piyasa rejimi). Aynı ABD verisi ikinci kez listelenmez.
+- **Saatlik (yalnız ABD seansı):** izleme listesindeki hisselerde ±%5 adımlı gün içi hareket uyarısı (IEX fiyatı).
+  Uyarı tavsiyeyi değiştirmez; aynı gün aynı seviye bir kez.
+- **Haftalık (pazar 20:00):** karne + fon sınıf liderleri.
+- **Karne:** hisse = SPY'a göre fazla getiri (1 hafta, 1 ay), fon = para piyasası medyanına göre (1 ay).
+  Örtüşmeyen günler (h seans / 30 gün arayla); ± ≈ %95 güven aralığı (aynı günün hisseleri bağımlı → iyimser).
+  n < 30 anlamlı sayılmaz. Kural terfisi (6.7) bu karneye ve 6.5/6.6 araştırmalarına dayanır.

@@ -91,14 +91,44 @@ def _alpaca_bar_getir(semboller: list[str], bas: date, bit: datetime) -> pd.Data
     return df[SUTUNLAR]
 
 
+def _alpaca_anlik_getir(semboller: list[str]) -> dict[str, dict]:
+    """Gün içi son fiyat (IEX akışı: ücretsiz planda gerçek zamanlı; tek borsa, SIP'ten biraz farklı olabilir).
+    Dönüş: {sembol: {"fiyat", "zaman" (ISO, UTC), "onceki_kapanis"}}."""
+    import os
+
+    from alpaca.data.enums import DataFeed
+    from alpaca.data.historical import StockHistoricalDataClient
+    from alpaca.data.requests import StockSnapshotRequest
+    from dotenv import load_dotenv
+    load_dotenv(KOK / ".env")
+    c = StockHistoricalDataClient(os.getenv("ALPACA_API_KEY", "").strip(), os.getenv("ALPACA_SECRET_KEY", "").strip())
+    out = {}
+    for s, sn in c.get_stock_snapshot(StockSnapshotRequest(symbol_or_symbols=semboller, feed=DataFeed.IEX)).items():
+        if sn is None or sn.latest_trade is None or sn.previous_daily_bar is None:
+            continue
+        out[s] = {"fiyat": float(sn.latest_trade.price), "zaman": sn.latest_trade.timestamp.isoformat(),
+                  "onceki_kapanis": float(sn.previous_daily_bar.close)}
+    return out
+
+
+def seans_acik(simdi: datetime) -> bool:
+    """NY saatiyle hafta içi 09:30–16:00 (resmî tatiller ayrıca son işlem zamanından anlaşılır)."""
+    if simdi.tzinfo is None:
+        simdi = simdi.replace(tzinfo=TSI)
+    ny = simdi.astimezone(ET)
+    return ny.weekday() < 5 and (9, 30) <= (ny.hour, ny.minute) < (16, 0)
+
+
 # ----------------------------------------------------------------------------- önbellekli erişim
 class HisseVeri:
     def __init__(self, dizin: Path | str = DIZIN,
                  bar_getir: Callable[[list[str], date, datetime], pd.DataFrame] = _alpaca_bar_getir,
                  metin_getir: Callable[[str], str] = _http_metin,
                  uyelik_url: Callable[[], str] = _uyelik_url,
-                 simdi: Callable[[], datetime] = datetime.now, bekleme_sn: float = 0.5):
+                 simdi: Callable[[], datetime] = datetime.now, bekleme_sn: float = 0.5,
+                 anlik_getir: Callable[[list[str]], dict] | None = None):
         self.dizin = Path(dizin)
+        self.anlik_getir = anlik_getir or _alpaca_anlik_getir
         self.bar_getir, self.metin_getir, self.uyelik_url = bar_getir, metin_getir, uyelik_url
         self.simdi, self.bekleme = simdi, bekleme_sn
         for alt in ("panel", "tek"):

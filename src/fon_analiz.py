@@ -184,8 +184,9 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | N
             out.append(f"➖ {ad}: sınıf küçük, sıralama yok")
         if s["sinif"] != PPF:
             fark = s[f"ppf_fark_{g}"]
-            out.append(f"{isaret(s[f'ppf_{g}'])} {ad}: para piyasasını "
-                       + (f"{sayi(abs(fark), 1)} puan geçiyor" if fark >= 0 else f"{sayi(abs(fark), 1)} puan gerisinde"))
+            out.append(f"{isaret(s[f'ppf_{g}'])} {ad}: "
+                       + (f"para piyasasını {sayi(abs(fark), 1)} puan geçiyor" if fark >= 0
+                          else f"para piyasasının {sayi(abs(fark), 1)} puan gerisinde"))
     if s["kisa_gecmis"]:
         out.append("➖ 6 ay ve 1 yıl getirisi yok (yeni fon) → değerlendirme için TUT")
     out += ["", *_fiyat_bolumu(fiyat)]

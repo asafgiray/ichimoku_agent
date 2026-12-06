@@ -215,8 +215,14 @@ def k_liste(bot, arg: list[str]) -> str:
 def g_hisse_gunluk(bot) -> list[str]:
     """Günlük: S&P 500'ün tamamı + izleme listesindeki hisseler için tavsiyeyi (yoksa) kaydet -> karne izi."""
     hv, kayit = _kaynak(bot)
-    panel, spy, dagilim, _, _ = _baglam(bot)
+    panel, spy, dagilim, uyeler, _ = _baglam(bot)
     zaman = bot.simdi().isoformat(timespec="seconds")
+    veri_gunu = pd.Timestamp(spy["date"].max()).date().isoformat()
+    with sqlite3.connect(kayit.yol) as db:
+        var = db.execute("SELECT COUNT(*) FROM tavsiyeler WHERE tur='hisse' AND kural=? AND veri_gunu=?",
+                         (KURAL, veri_gunu)).fetchone()[0]
+    if var >= 0.9 * len(uyeler):                     # bu veri günü zaten kaydedilmiş (sabah görevi / /tara)
+        return []
     satirlar = []
     for s, df in panel[panel["sembol"] != "SPY"].groupby("sembol", sort=False):
         try:
