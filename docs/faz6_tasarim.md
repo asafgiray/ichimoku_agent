@@ -118,3 +118,8 @@ Kullanıcı onayı: dönem bölmesi A (eğitim sinyalleri 2022-12..2024-11, kasa
 (para piyasası medyanına göre ≥ +3 puan/yıl, t ≥ 2, sınıf ortalamasını da geçmeli), 5 yıllık TEFAS indirmesi.
 En fazla 6 tur (config/fon_denemeler.toml); her tur çalıştırılmadan önce yazılır. Test motoru canlı puanla()
 fonksiyonunun aynısını kullanır; alım/satım sinyalden 2 işlem günü sonra. Bilinen yanlılık: kapanmış fonlar yok.
+
+### Kısa vadeli hisse aileleri (Adım 6.6, ön kayıt 2026-12-06)
+Kullanıcı onayı: önce ortalamaya dönüş (Tur 10-12), sonra 52 hafta zirve kırılımı (Tur 13-15); kabul §5 ile aynı ama
+KOMİSYONSUZ (kullanıcı kararı: kurallar saf giriş / zarar-kes / ara adım / hedef / zaman ile tanımlanır), kayma %0,1/taraf.
+Rastgele kıyas aynı giriş-çıkış günlerinde (Tur 6-9 yöntemi). Motor src/backtest_kisa.py; IS 2016-05..2022, veri kesilir.

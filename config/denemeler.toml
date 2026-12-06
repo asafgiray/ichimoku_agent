@@ -160,3 +160,31 @@ mutlak sonucu iyileştirdi (PF 1,41 -> 1,73) çünkü stop momentum hisselerinde
 avantaj momentuma değil, 'tut' kuralına ait. Sıra 1-10 yine rastgeleden kötü (-%2,5). Kayıp kuyruğu: 17 işlem
 < -%30 (en kötü -%69). Portföy 900 -> 2.530 $ (SPY 1.662) yalnız 25 işlem ve DD -%48,6: kanıt değil.
 ADR-028 GEREĞİ MOMENTUM AİLESİ KAPANDI. Kasa açılmadı (OOS 2023-2026 hiç görülmedi, ileride kullanılabilir)."""
+
+# =====================================================================================================
+# FAZ 6, ADIM 6.6 — KISA VADELİ AİLELER (kalan 6 tur: 10-15). Kullanıcı onayı 2026-12-06:
+#   1-A önce ortalamaya dönüş (Tur 10-12), sonra 52 haftalık zirve kırılımı (Tur 13-15)
+#   2-A kabul ölçütü momentumla aynı (docs/plan_b_momentum.md §5), KOMİSYONSUZ hesaplanır
+#   3-A kayma %0,1 / taraf kalır          4- testler PC'de (data/ mevcut)
+# Kullanıcı isteği: komisyon hesaba girmez; kurallar saf giriş / zarar-kes / ara adım / hedef / zaman sınırı.
+# Rastgele kıyas: her işlem için aynı gün evrendeki rastgele bir S&P hissesi, AYNI giriş ve çıkış günlerinde
+# tutulur (Tur 6-9 ile aynı yöntem) -> fark yalnız SEÇİMİ ölçer.
+# Aile durma kuralı (ADR-028 ile aynı): taban + en fazla 2 tekli değişiklik; üçü de geçemezse aile kapanır.
+# Motor: src/backtest_kisa.py. IS: 2016-05-01 .. 2022-12-31 (veri IS sonunda kesilir). Kasa 2023+ kapalı.
+# =====================================================================================================
+
+[tur10]
+strateji = "kisa"
+aile = "ortalamaya_donus"
+aciklama = "MR-1 taban: SMA200 üstünde RSI(2) < 10 -> ertesi açılış al; zarar-kes giriş - 2xATR(14); kapanış > SMA5 -> ertesi açılış sat; en geç 10 seans"
+parametreler = { rsi_esik = 10, stop_atr = 2.0, max_gun = 10 }
+min_pozitif_yil = 5
+hipotez = """Ana trendi yukarı (kapanış > SMA200) olan büyük ABD hisselerinde 2 günlük aşırı satım (RSI(2) < 10) çoğunlukla
+geçici likidite / aşırı tepki kaynaklıdır ve birkaç gün içinde kısa vadeli ortalamaya (SMA5) döner (Connors-Alvarez
+kısa vadeli ortalamaya dönüş; ABD hisselerinde haftalık getiri tersine dönmesi literatürü). Momentum ailesinin tersine
+sinyal kısa vadeli olduğu için çok sayıda işlem üretir (istatistiksel güç yüksek). Bilinen riskler: 2010 sonrası etkinin
+zayıfladığına dair bulgular; düşüş trendine dönen hissede 'düşen bıçak' (zarar-kes bunun için).
+Kabul (docs/plan_b_momentum.md §5, komisyonsuz, kayma %0,1/taraf): PF >= 1,5; ortalama işlem getirisi > 0 ve ay bloklu
+%90 GA alt > 0; IS yıllarının >= 5/7'si pozitif (2016..2022; momentumdaki 4/6 ile aynı oran); toplam >= 1.000 işlem
+(IS + OOS, kasa açılınca); (strateji - aynı günlerde rastgele hisse) farkının %90 GA alt > 0."""
+sonuc = ""
