@@ -53,7 +53,8 @@ def k_fon(bot, arg: list[str]) -> str:
     t = kayit.al_ya_da_hesapla("fon", kod, veri_gunu, KURAL, lambda: {
         "etiket": s["etiket"], "skor": float(s["skor"]),
         "ayrinti": {k: (None if pd.isna(s[k]) else float(s[k])) for k in ("g1a", "g3a", "g6a", "g1y", "gyb")}})
-    return rapor(s, veri_gunu, t)
+    fv, _ = _kaynak(bot)
+    return rapor(s, veri_gunu, t, fv.fiyat_gecmisi(kod, bot.simdi().date()))
 
 
 def k_fon_tara(bot, arg: list[str]) -> str:

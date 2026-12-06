@@ -127,13 +127,20 @@ def test_bot_komutlari_uc_sorgu():
         return ornek_liste(kayma=len(cagri) * 100.0)
     bot = Bot(API(), 111, dizin / "durum.json", piyasa=object(), komutlar=fk.KOMUTLAR, gorevler=fk.GOREVLER,
               simdi=saat)
-    bot.fon_veri = FonVeri(dizin / "anlik", getir, bugun=lambda: saat.t.date())
+    fiyat_cagri = []
+
+    def fiyat_getir(kod):
+        fiyat_cagri.append(kod)
+        return [{"tarih": f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", "fiyat": 1 + i * 0.01} for i in range(300)]
+    bot.fon_veri = FonVeri(dizin / "anlik", getir, bugun=lambda: saat.t.date(), fiyat_getir=fiyat_getir)
     bot.tavsiye_kaydi = TavsiyeKaydi(dizin / "t.sqlite", simdi=saat)
     m = {"from": {"id": 111}, "chat": {"id": 111}}
     cevaplar = []
     for saat.t in (datetime(2026, 12, 7, 9, 5), datetime(2026, 12, 7, 13, 0), datetime(2026, 12, 7, 21, 30)):
         cevaplar.append(bot.isle({**m, "text": "/fon a7"}))
     assert cevaplar[0] == cevaplar[1] == cevaplar[2] and len(cagri) == 1
+    assert fiyat_cagri == ["A7"], "fiyat geçmişi günde bir kez çekilir"
+    assert "Yıllık oynaklık" in cevaplar[0] and "yükselen eğilim" in cevaplar[0]
     assert "TAVSİYE: AL (skor +6" in cevaplar[0] and "ilk hesaplama 09:05" in cevaplar[0]
     t = bot.isle({**m, "text": "/fon_tara altın"})
     assert "A7" in t and "AL" in t
@@ -181,6 +188,25 @@ def test_genis_kategori_sinifa_ayrilir():
     assert p.loc["S4", "sinif"] == "Hisse" and p.loc["S0", "etiket"] == "SAT"
     print("✓ 8) sınıflar: serbest para piyasası TUT; 'ALTINCI' altın değil; mutlak getiri ve yabancı hisse ayrı; "
           "TEFAS dışı fonlar hariç")
+
+
+def test_fiyat_olculeri_ve_hata():
+    import pandas as pd
+    from fon_analiz import fiyat_olculeri, rapor
+    f = pd.DataFrame({"date": pd.date_range("2026-01-01", periods=4), "fiyat": [100.0, 110.0, 99.0, 121.0]})
+    o = fiyat_olculeri(f)
+    assert abs(o["maks_dusus"] + 10.0) < 1e-9 and abs(o["zirve_uzaklik"]) < 1e-9
+    assert o["ort50_ustu"] is None, "50 günden kısa geçmişte trend iddia edilmez"
+    dizin = Path(tempfile.mkdtemp())
+
+    def bozuk(kod):
+        raise FonVeriHatasi("bağlantı kesildi")
+    fv = FonVeri(dizin / "anlik", ornek_liste, bugun=lambda: date(2026, 12, 7), fiyat_getir=bozuk)
+    assert fv.fiyat_gecmisi("A7") is None
+    p = puanla(normallestir(ornek_liste())).set_index("kod", drop=False)
+    m = rapor(p.loc["A7"], "2026-12-07", {"etiket": "AL", "skor": 6, "hesaplanma": ""}, None)
+    assert "alınamadı" in m and "TAVSİYE: AL" in m
+    print("✓ 9) fiyat ölçüleri elle aynı (maks. düşüş −%10); TEFAS fiyatı vermezse rapor yine tavsiye verir")
 
 
 if __name__ == "__main__":

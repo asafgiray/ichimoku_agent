@@ -8,12 +8,14 @@ risk değeri. Günde BİR istek atılır (siteye yük bindirmeyiz, bot koruması
 GÜNLÜK KARARLILIK: Günün ilk isteği data/fon/anlik/YYYY-AA-GG.parquet olarak kaydedilir; o gün içindeki
 bütün analizler bu dosyadan yapılır. Kaynak gün içinde değişse bile cevaplar değişmez.
 
-Not: Günlük FİYAT geçmişi uç noktası sunucumuzdan gelen bağlantıyı kesiyor (bot koruması). Bunu
-atlatmaya çalışmıyoruz; analiz dönem getirileriyle yapılır.
+FİYAT GEÇMİŞİ (fonFiyatBilgiGetir): yalnız SORULAN fon için, günde bir kez, istekler arası en az 2 sn.
+İlk sondada bağlantı kesildi, ikinci sondada çalıştı (geçici sınırlama). Yine kesilirse zorlamayız:
+rapor fiyat bölümünü "alınamadı" diye geçer, tavsiye dönem getirilerinden yine üretilir.
 """
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from datetime import date
@@ -25,6 +27,10 @@ import pandas as pd
 KOK = Path(__file__).resolve().parent.parent
 ANLIK_DIZIN = KOK / "data" / "fon" / "anlik"
 LISTE_URL = "https://www.tefas.gov.tr/api/funds/fonGetiriBazliBilgiGetir"
+FIYAT_URL = "https://www.tefas.gov.tr/api/funds/fonFiyatBilgiGetir"
+FIYAT_DIZIN = KOK / "data" / "fon" / "fiyat"
+ISTEK_ARASI_SN = 2.0
+_son_istek = [0.0]
 LISTE_GOVDE = {
     "dil": "TR", "fonTipi": "YAT", "kurucuKodu": None, "sfonTurKod": None, "fonTurAciklama": None,
     "islem": 1, "fonTurKod": None, "fonGrubu": None, "donemGetiri1a": "1", "donemGetiri3a": "1",
@@ -41,13 +47,31 @@ class FonVeriHatasi(RuntimeError):
     pass
 
 
-def _tefas_getir() -> list[dict]:
-    req = urllib.request.Request(LISTE_URL, data=json.dumps(LISTE_GOVDE).encode(), method="POST", headers={
+def _post(url: str, govde: dict) -> dict:
+    bekle = ISTEK_ARASI_SN - (time.monotonic() - _son_istek[0])
+    if bekle > 0:
+        time.sleep(bekle)                                     # TEFAS'a nazik ol: istekler arası >= 2 sn
+    req = urllib.request.Request(url, data=json.dumps(govde).encode(), method="POST", headers={
         "Content-Type": "application/json", "Accept": "application/json",
-        "User-Agent": "ichimoku-agent/1.0 (kisisel analiz; gunde 1 istek)"})
+        "User-Agent": "ichimoku-agent/1.0 (kisisel analiz; dusuk frekans)"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            govde = json.loads(r.read().decode("utf-8"))
+            return json.loads(r.read().decode("utf-8"))
+    finally:
+        _son_istek[0] = time.monotonic()
+
+
+def _tefas_fiyat_getir(kod: str, ay: int = 12) -> list[dict]:
+    try:
+        govde = _post(FIYAT_URL, {"fonKodu": kod, "dil": "TR", "periyod": ay})
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
+        raise FonVeriHatasi(f"{kod} fiyat geçmişi alınamadı: {e}") from e
+    return (govde.get("resultList") if isinstance(govde, dict) else None) or []
+
+
+def _tefas_getir() -> list[dict]:
+    try:
+        govde = _post(LISTE_URL, LISTE_GOVDE)
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as e:
         raise FonVeriHatasi(f"TEFAS fon listesi alınamadı: {e}") from e
     satirlar = govde.get("resultList") if isinstance(govde, dict) else None
@@ -73,8 +97,32 @@ def normallestir(satirlar: list[dict]) -> pd.DataFrame:
 
 class FonVeri:
     def __init__(self, dizin: Path = ANLIK_DIZIN, getir: Callable[[], list[dict]] = _tefas_getir,
-                 bugun: Callable[[], date] = date.today):
+                 bugun: Callable[[], date] = date.today, fiyat_getir: Callable[[str], list[dict]] = _tefas_fiyat_getir,
+                 fiyat_dizin: Path | None = None):
         self.dizin, self.getir, self.bugun = Path(dizin), getir, bugun
+        self.fiyat_getir = fiyat_getir
+        self.fiyat_dizin = Path(fiyat_dizin) if fiyat_dizin else (Path(dizin).parent / "fiyat")
+
+    def fiyat_gecmisi(self, kod: str, gun: date | None = None) -> pd.DataFrame | None:
+        """Son ~1 yılın günlük fiyatları (date, fiyat). Günde bir kez çekilir; alınamazsa None."""
+        kod, gun = kod.upper(), gun or self.bugun()
+        yol = self.fiyat_dizin / f"{kod}_{gun.isoformat()}.parquet"
+        if yol.exists():
+            return pd.read_parquet(yol)
+        try:
+            satirlar = self.fiyat_getir(kod)
+        except FonVeriHatasi:
+            return None
+        if not satirlar:
+            return None
+        f = pd.DataFrame(satirlar)
+        f = pd.DataFrame({"date": pd.to_datetime(f["tarih"]), "fiyat": pd.to_numeric(f["fiyat"], errors="coerce")})
+        f = f.dropna().drop_duplicates("date").sort_values("date").reset_index(drop=True)
+        self.fiyat_dizin.mkdir(parents=True, exist_ok=True)
+        for eski in self.fiyat_dizin.glob(f"{kod}_*.parquet"):
+            eski.unlink()                                       # fon başına yalnız en güncel gün saklanır
+        f.to_parquet(yol, index=False)
+        return f
 
     def anlik(self, gun: date | None = None) -> tuple[str, pd.DataFrame]:
         """(veri günü, fon tablosu). Günün dosyası varsa onu okur; yoksa TEFAS'tan bir kez çeker.

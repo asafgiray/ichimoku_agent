@@ -105,11 +105,43 @@ def puanla(df: pd.DataFrame) -> pd.DataFrame:
     return d
 
 
+def fiyat_olculeri(f: pd.DataFrame) -> dict:
+    """Günlük fiyatlardan risk/trend ölçüleri (bilgi amaçlı; fon-v0.x skoruna GİRMEZ)."""
+    p = f["fiyat"].astype(float)
+    r = p.pct_change().dropna()
+    o = {"gun": len(p), "bas": f["date"].iloc[0].date(), "son": f["date"].iloc[-1].date(),
+         "oynaklik": float(r.std() * np.sqrt(252) * 100) if len(r) > 20 else np.nan,
+         "maks_dusus": float((p / p.cummax() - 1).min() * 100),
+         "zirve_uzaklik": float((p.iloc[-1] / p.max() - 1) * 100),
+         "d20": float((p.iloc[-1] / p.iloc[-21] - 1) * 100) if len(p) > 20 else np.nan}
+    o["ort50_ustu"] = bool(p.iloc[-1] > p.tail(50).mean()) if len(p) >= 50 else None
+    o["ort50_200_ustu"] = bool(p.tail(50).mean() > p.tail(200).mean()) if len(p) >= 200 else None
+    return o
+
+
+def _fiyat_bolumu(f: pd.DataFrame | None) -> list[str]:
+    if f is None or len(f) < 2:
+        return ["Fiyat geçmişi: şu an alınamadı (TEFAS); tavsiye dönem getirilerine dayanıyor."]
+    o = fiyat_olculeri(f)
+    def y(x):
+        return "—" if pd.isna(x) else (f"{'−' if x < 0 else '+'}%{abs(x):.1f}").replace(".", ",")
+    t = []
+    if o["ort50_ustu"] is not None:
+        t.append(f"fiyat 50 günlük ortalamanın {'üstünde' if o['ort50_ustu'] else 'altında'}")
+    if o["ort50_200_ustu"] is not None:
+        t.append("50g ortalama 200g'nin " + ("üstünde (yükselen eğilim)" if o["ort50_200_ustu"] else "altında (düşen eğilim)"))
+    oyn = "—" if pd.isna(o["oynaklik"]) else f"%{o['oynaklik']:.1f}".replace(".", ",")
+    return [f"Fiyat geçmişi ({o['gun']} gün, {o['bas']} → {o['son']}):",
+            f"  Yıllık oynaklık {oyn} · En büyük düşüş {y(o['maks_dusus'])} · Zirveye uzaklık {y(o['zirve_uzaklik'])}"
+            f" · Son 20 gün {y(o['d20'])}",
+            f"  Trend: {'; '.join(t) if t else 'yeterli geçmiş yok'}"]
+
+
 def _y(x) -> str:
     return "  —  " if pd.isna(x) else f"{x:+6.1f}".replace(".", ",")
 
 
-def rapor(satir: pd.Series, veri_gunu: str, kayit: dict) -> str:
+def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | None = None) -> str:
     s = satir
     risk = "?" if pd.isna(s["risk"]) else int(s["risk"])
     ilk = kayit.get("hesaplanma", "")[11:16]
@@ -121,7 +153,8 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict) -> str:
            f"  Fon            {_y(s['g1a'])} {_y(s['g3a'])} {_y(s['g6a'])} {_y(s['g1y'])} {_y(s['gyb'])}",
            f"  Sınıf med.            {_y(s['kat_med_g3a'])} {_y(s['kat_med_g6a'])} {_y(s['kat_med_g1y'])}",
            f"  Para piy. med.        {_y(s['ppf_med_g3a'])} {_y(s['ppf_med_g6a'])} {_y(s['ppf_med_g1y'])}",
-           "Gerekçe:"]
+           *_fiyat_bolumu(fiyat),
+           "Gerekçe (skor):"]
     for g, ad in DONEMLER:
         if pd.isna(s[g]):
             out.append(f"  {ad}: veri yok (0)")
@@ -133,6 +166,13 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict) -> str:
         out.append(f"  {ad}: {dilim} ({s[f'sira_{g}']:+d}) · {ppf_txt} ({s[f'ppf_{g}']:+d})")
     if s["kisa_gecmis"]:
         out.append("  Not: 6 ay ve 1 yıl getirisi yok (yeni fon) → değerlendirme için TUT.")
+    if fiyat is not None and len(fiyat) >= 50:
+        o = fiyat_olculeri(fiyat)
+        if kayit["etiket"] == "AL" and o["ort50_ustu"] is False:
+            out.append("  Dikkat: skor güçlü ama fiyat son dönemde 50 günlük ortalamanın altına inmiş; "
+                       "alım için trendin yeniden yukarı dönmesini beklemek daha temkinli olur.")
+        if kayit["etiket"] == "SAT" and o["ort50_ustu"] is True:
+            out.append("  Not: skor zayıf ama fiyat son dönemde 50 günlük ortalamanın üstüne çıkmış; toparlanma başlamış olabilir.")
     if risk != "?" and risk >= 6:
         out.append("  Risk 6–7: sert düşüşler olağan; kısa vadeli para için uygun değil.")
     anlam = {"AL": "kendi sınıfında güçlü ve risksiz getiriyi (para piyasası) geçiyor",
