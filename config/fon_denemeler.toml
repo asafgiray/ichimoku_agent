@@ -14,6 +14,9 @@ gecikme_gun = 2          # sinyal günü kapanışı -> alım/satım 2 işlem g�
 basari = "Para piyasası medyanına göre yıllık fazla getiri >= 3 puan VE t >= 2 VE sınıf ortalamasına göre fazla getiri > 0"
 bilinen_yanlilik = "TEFAS yalnız bugün yaşayan fonları listeler (kapanan fonlar yok) -> sonuçlar iyimser"
 kasa_acildi = false
+motor_notu = """2026-12-06: fon_tur1 çalıştıktan sonra motorda look-ahead bulundu: günlük ±%40 sıçramalı 50 fon 5 yılın
+TAMAMINDAN dışlanıyordu (gelecekteki sıçrama geçmişteki evreni etkiliyordu). Düzeltme: fon yalnız sıçramanın etkilediği
+dönemde dışlanır. fon_tur1 düzeltilmiş motorla yeniden çalıştırılır; iki sonuç da kayıtta kalır."""
 
 [fon_tur1]
 aciklama = "Taban çizgisi: fon-v0.2 aynen. Her ay sonu puanla, AL alan fonları eşit ağırlıkla bir ay tut."
@@ -27,3 +30,18 @@ Toplam getiri portföy %118,4 vs para piyasası %117,2 (aynı getiri, çok daha 
 2023'ün fazlası büyük ölçüde tek aya dayanıyor (2023-05 sinyali +17,2 puan: Haziran 2023 kur şoku, döviz/değişken
 fonlar). Ortalama 106 AL fon -> seçim pratikte "piyasa ortalaması". Sınıf içi seçim değer katmıyor (+0,48);
 farkı belirleyen şey hangi SINIFLARIN tutulduğu. 50 fon günlük ±%40 sıçrama nedeniyle dışlandı."""
+
+[fon_tur2]
+aciklama = "Sınıf rotasyonu: 3, 6 ve 12 aylık medyan getirisinin ÜÇÜNDE de para piyasasını geçen sınıfları eşit ağırlıkla bir ay tut; hiçbiri geçmiyorsa para piyasası."
+kural = "sinif-rotasyon"
+siniflar = ["Hisse", "Yabancı hisse", "Kıymetli maden", "Döviz/Eurobond", "Borçlanma", "Katılım", "Değişken", "Fon sepeti", "Mutlak getiri"]
+# Serbest (karışık içerik), Karma (8 fon) ve diğer artık sınıflar varlık sınıfı olmadığı için dışarıda.
+# Sınıf sinyali o gün verisi olan fonların MEDYANI ile (en az 5 fon); sınıfın tutma getirisi sınıftaki fonların
+# EŞİT AĞIRLIKLI ortalaması (sınıf sepeti satın alınmış gibi). Alım/satım yine sinyal + 2 işlem günü.
+# Üçüncü ölçüt bu turda: "sınıf ortalaması" yerine HEP YATIRIMDA KALMAK (yukarıdaki 9 sınıfın eşit ağırlıklı
+# sepeti) yenilmeli; aynı sınıfın ortalamasını tutan bir strateji için sınıf kıyası anlamsız olurdu.
+hipotez = """Tur 1'in dersi: fon seçimi değil sınıf seçimi belirleyici. Varlık sınıflarında (kur, altın, hisse, tahvil)
+zaman serisi momentumu vardır: son 3/6/12 ayda risksiz getiriyi geçen sınıf sonraki ayda da geçme eğilimindedir
+(Moskowitz-Ooi-Pedersen 2012; Türkiye'de kur ve altın trendlerinin sürekliliği). Kabul: PPF'ye göre >= +3 puan/yıl,
+t >= 2 ve hep-yatırımda sepetinden yüksek getiri."""
+sonuc = ""

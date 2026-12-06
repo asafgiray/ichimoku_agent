@@ -80,15 +80,22 @@ def test_indirme_devam_ve_durma():
 
 
 def test_donem_getirisi_ve_kalite():
-    uzun, _ = sentetik()
-    g, disla = genis_panel(uzun)
-    assert disla == ["BOZ"], "günlük ±%40 sıçrama -> dışlanır"
+    uzun, meta = sentetik()
+    g, sic = genis_panel(uzun)
+    assert list(sic.columns[sic.any()]) == ["BOZ"], "günlük ±%40 sıçrama işaretlenir"
+    from fon_backtest import _sicrama_var
+    sic_gun = TARIH[300]
+    for s, beklenen in ((sic_gun - pd.Timedelta(days=1), False), (sic_gun, True),
+                        (sic_gun + pd.DateOffset(months=12), True), (sic_gun + pd.DateOffset(months=14), False)):
+        assert bool(_sicrama_var(sic, s - pd.DateOffset(months=13), s)["BOZ"]) is beklenen, s
+    assert not _sicrama_var(sic, TARIH[0], TARIH[-1]).drop("BOZ").any()
     s = pd.Timestamp("2023-06-30")
     r = donem_getirisi(g, s, 3)
     taban = g.index[g.index <= s - pd.DateOffset(months=3)][-1]
     assert abs(r["H5"] - (g.at[s, "H5"] / g.at[taban, "H5"] - 1) * 100) < 1e-9
     assert donem_getirisi(g, pd.Timestamp("2022-06-30"), 12).isna().all(), "1 yıllık taban yoksa getiri yok"
-    print("✓ 2) dönem getirisi elle aynı (takvim ayı, taban yoksa NaN); veri hatalı fon dışlanır")
+    print("✓ 2) dönem getirisi elle aynı (takvim ayı, taban yoksa NaN); sıçramalı fon yalnız sıçramadan sonraki "
+          "13 ayın sinyallerinde dışlanır (öncesinde değil -> look-ahead yok)")
 
 
 def test_look_ahead_yok():
@@ -140,10 +147,47 @@ def test_rastgele_veride_gecmez():
     print(f"✓ 5) kalıcılığı olmayan rastgele veride ölçüt GEÇMEZ (t = {o['t']:.2f}) — test kendini kandırmıyor")
 
 
+def test_sinif_rotasyonu_elle():
+    from fon_backtest import calistir_rotasyon
+    uzun, meta = sentetik()
+    uzun = uzun[uzun["kod"] != "BOZ"]
+    n = len(TARIH)
+    ek, em = [], []
+    for ad, kat, unvan, egim in (("G", "Kıymetli Madenler Şemsiye Fonu", "ALTIN FONU", 0.002),
+                                 ("D", "Borçlanma Araçları Şemsiye Fonu", "EUROBOND FONU", -0.001)):
+        for i in range(5):
+            ek.append(pd.DataFrame({"kod": f"{ad}{i}", "date": TARIH,
+                                    "fiyat": 100 * np.exp(np.cumsum(np.full(n, egim + 0.00002 * i)))}))
+            em.append({"kod": f"{ad}{i}", "unvan": f"{ad}{i} PORTFÖY {unvan}", "kategori": kat, "risk": 4, "tefas": True})
+    uzun = pd.concat([uzun, *ek], ignore_index=True)
+    meta = pd.concat([meta, pd.DataFrame(em)], ignore_index=True)
+    siniflar = ["Hisse", "Kıymetli maden", "Döviz/Eurobond"]
+    ay = calistir_rotasyon(uzun, meta, "2022-12-01", "2023-11-30", siniflar)
+    assert len(ay) == 12
+    assert all("Kıymetli maden" in x and "Döviz/Eurobond" not in x for x in ay["siniflar"]), list(ay["siniflar"])
+    g, _ = genis_panel(uzun)
+    r = ay.iloc[2]
+    a, b = pd.Timestamp(r["alim"]), pd.Timestamp(r["satim"])
+    sepet = {p: np.mean([g.at[b, f"{p}{i}"] / g.at[a, f"{p}{i}"] - 1 for i in range(rng)])
+             for p, rng in (("G", 5), ("D", 5), ("H", 10))}
+    secili = [{"Kıymetli maden": "G", "Hisse": "H", "Döviz/Eurobond": "D"}[x] for x in r["siniflar"].split(", ")]
+    assert abs(r["port"] - np.mean([sepet[p] for p in secili])) < 1e-12
+    assert abs(r["sinif_bench"] - np.mean(list(sepet.values()))) < 1e-12, "kıyas: 3 sınıfın eşit ağırlıklı sepeti"
+    # look-ahead: s sonrası fiyatlar bozulunca seçim değişmez
+    s = pd.Timestamp(r["sinyal"])
+    bozuk = uzun.copy()
+    m = bozuk["date"] > s
+    bozuk.loc[m, "fiyat"] *= np.random.default_rng(3).uniform(0.3, 3.0, m.sum())   # gelecekte dev sıçramalar
+    ay2 = calistir_rotasyon(bozuk, meta, str(s.date()), str(s.date()), siniflar)
+    assert ay2.iloc[0]["siniflar"] == r["siniflar"]
+    print("✓ 7) sınıf rotasyonu elle aynı: yükselen sınıf seçilir, düşen seçilmez; getiri = sınıf sepeti; "
+          "kıyas = hep yatırımda sepeti; s sonrası fiyat seçimi değiştirmez")
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_") and callable(f):
             f()
     assert not AG, f"Test gerçek ağa çıkmaya çalıştı: {AG}"
-    print("✓ 6) hiçbir test gerçek ağa çıkmadı")
+    print("✓ 8) hiçbir test gerçek ağa çıkmadı")
     print("Tüm fon araştırma testleri geçti.")
