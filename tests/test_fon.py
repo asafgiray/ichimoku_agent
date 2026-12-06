@@ -159,6 +159,15 @@ def test_genis_kategori_sinifa_ayrilir():
     assert sinif("Serbest Şemsiye Fonu", "X PORTFÖY HİSSE SENEDİ SERBEST FON") == "Hisse"
     assert sinif("Değişken Şemsiye Fonu", "A1 CAPİTAL PORTFÖY DEĞİŞKEN FON") == "Değişken"
     assert sinif("Serbest Şemsiye Fonu", "Y PORTFÖY EUROBOND SERBEST FON") == "Döviz/Eurobond"
+    # fon-v0.2: gerçek veride görülen yanlış eşleşmeler
+    assert sinif("Serbest Şemsiye Fonu", "AK PORTFÖY ALTINCI SERBEST(DÖVİZ) FON") == "Döviz/Eurobond"
+    assert sinif("Serbest Şemsiye Fonu", "İSTANBUL PORTFÖY ALTINCI SERBEST FON") == "Serbest"
+    assert sinif("Kıymetli Madenler Şemsiye Fonu", "PHİLLİP PORTFÖY ALTIN FONU") == "Kıymetli maden"
+    assert sinif("Katılım Şemsiye Fonu", "NUROL PORTFÖY ALTIN KATILIM FONU") == "Kıymetli maden"
+    assert sinif("Serbest Şemsiye Fonu", "NUROL PORTFÖY MUTLAK GETİRİ HEDEFLİ SERBEST HİSSE FON") == "Mutlak getiri"
+    assert sinif("Serbest Şemsiye Fonu", "NUROL PORTFÖY İSTATİSTİKSEL ARBİTRAJ HİSSE SENEDİ SERBEST") == "Mutlak getiri"
+    assert sinif("Hisse Senedi Şemsiye Fonu", "AK PORTFÖY SAĞLIK SEKTÖRÜ YABANCI HİSSE SENEDİ FONU") == "Yabancı hisse"
+    assert sinif("Hisse Senedi Şemsiye Fonu", "PARDUS PORTFÖY BİRİNCİ HİSSE SENEDİ FONU") == "Hisse"
     serbest = [satir(f"S{i}", "Serbest Şemsiye Fonu", g, g * 2, g * 4, "6") for i, g in enumerate([-3, 0, 2, 4, 6])]
     for r in serbest:
         r["fonUnvan"] = f"{r['fonKodu']} HİSSE SENEDİ SERBEST FON"
@@ -170,7 +179,7 @@ def test_genis_kategori_sinifa_ayrilir():
     assert p.loc["SPP", "sinif"] == PPF and p.loc["SPP", "etiket"] == "TUT", p.loc["SPP", ["sinif", "skor", "etiket"]]
     assert "DIS" not in p.index, "TEFAS'ta işlem görmeyen fon dışarıda"
     assert p.loc["S4", "sinif"] == "Hisse" and p.loc["S0", "etiket"] == "SAT"
-    print("✓ 8) geniş 'Serbest' kategorisi sınıflara ayrılıyor: serbest para piyasası fonu artık TUT (AL değil); "
+    print("✓ 8) sınıflar: serbest para piyasası TUT; 'ALTINCI' altın değil; mutlak getiri ve yabancı hisse ayrı; "
           "TEFAS dışı fonlar hariç")
 
 

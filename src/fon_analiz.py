@@ -1,7 +1,7 @@
 """
 fon_analiz.py — Faz 6, Adım 6.1b: Fon puanlama ve AL / TUT / SAT (kural fon-v0)
 
-KURAL fon-v0.1 (sezgisel; henüz TEST EDİLMEDİ — karne canlı ölçer, Adım 6.5'te araştırılır):
+KURAL fon-v0.2 (sezgisel; henüz TEST EDİLMEDİ — karne canlı ölçer, Adım 6.5'te araştırılır):
   Evren: yalnız TEFAS'ta işlem gören fonlar (Midas'ta alınabilenler).
   Analiz sınıfı: TEFAS kategorisi geniş olabilir (ör. "Serbest" içinde hisse, döviz ve para piyasası
   fonları bir arada). Fon, kategori + adındaki anahtar kelimeyle bir SINIFA atanır (Para piyasası,
@@ -15,16 +15,19 @@ KURAL fon-v0.1 (sezgisel; henüz TEST EDİLMEDİ — karne canlı ölçer, Adım
   Sınıfta 5'ten az fon varsa sıra bileşeni hesaplanmaz.
   Sürüm geçmişi: fon-v0 (2026-12-06, ilk gün) geniş TEFAS kategorisiyle kıyaslıyordu -> para piyasası
   karakterli "Serbest" fonlara yanıltıcı AL verdi; fon-v0.1 sınıf eşlemesi ve TEFAS filtresi ekledi.
+  fon-v0.2: tam kelime eşleşmesi ("ALTINCI" artık altın sayılmaz), "Mutlak getiri" ve "Yabancı hisse" sınıfları.
 
 Neden bu kural: "kendi türünde güçlü ve risksiz faizi geçen" fonu öne çıkarır; tek dönemlik şansı
 3 dönemle sınırlar. Bilinen zayıflık: geçmiş getiri geleceği garanti etmez (momentum testimizde gördük).
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 
-KURAL = "fon-v0.1"
+KURAL = "fon-v0.2"
 DONEMLER = [("g3a", "3 ay"), ("g6a", "6 ay"), ("g1y", "1 yıl")]
 AL_ESIK, SAT_ESIK, MIN_KATEGORI = 4, -3, 5
 
@@ -36,24 +39,36 @@ def tr_kucuk(s: str) -> str:
 PPF = "Para piyasası"
 
 
+_HARF = "a-zçğıöşü0-9&"
+
+
+def _kelime(metin: str, *kelimeler: str) -> bool:
+    """Tam kelime eşleşmesi ('altın' evet, 'altıncı' hayır). metin tr_kucuk ile küçültülmüş olmalı."""
+    return any(re.search(rf"(?<![{_HARF}]){re.escape(k)}(?![{_HARF}])", metin) for k in kelimeler)
+
+
 def sinif(kategori: str, unvan: str) -> str:
-    """Analiz sınıfı: kategori + fon adındaki anahtar kelime (sıra önemli)."""
+    """Analiz sınıfı: kategori + fon adındaki TAM kelimeler (sıra önemli)."""
     k, u = tr_kucuk(str(kategori)), tr_kucuk(str(unvan))
-    if "para piyasas" in k or "para piyasas" in u:
+    if "para piyasas" in k or _kelime(u, "para piyasası"):
         return PPF
-    if "kıymetli maden" in k or any(x in u for x in ("altın", "gümüş", "kıymetli maden")):
+    if "kıymetli maden" in k or _kelime(u, "altın", "gümüş", "kıymetli maden", "kıymetli madenler"):
         return "Kıymetli maden"
-    if "hisse" in u or "hisse senedi" in k:
+    if _kelime(u, "mutlak getiri", "arbitraj", "istatistiksel arbitraj", "piyasa nötr"):
+        return "Mutlak getiri"
+    if _kelime(u, "hisse", "hisse senedi") or "hisse senedi" in k:
+        if _kelime(u, "yabancı", "global", "nasdaq", "s&p", "abd", "amerika", "avrupa", "dünya", "teknoloji"):
+            return "Yabancı hisse"
         return "Hisse"
-    if any(x in u for x in ("eurobond", "döviz", "dış borçlanma", "dolar", "avro")):
+    if _kelime(u, "eurobond", "döviz", "dış borçlanma", "dolar", "avro"):
         return "Döviz/Eurobond"
-    if "borçlanma" in k or any(x in u for x in ("borçlanma", "tahvil", "bono", "kira sertifika")):
+    if "borçlanma" in k or _kelime(u, "borçlanma", "tahvil", "bono", "kira sertifikası", "kira sertifikaları"):
         return "Borçlanma"
-    if "katılım" in k or "katılım" in u:
+    if "katılım" in k or _kelime(u, "katılım"):
         return "Katılım"
-    if "fon sepeti" in k or "fon sepeti" in u:
+    if "fon sepeti" in k or _kelime(u, "fon sepeti"):
         return "Fon sepeti"
-    if "değişken" in k or "değişken" in u:
+    if "değişken" in k or _kelime(u, "değişken"):
         return "Değişken"
     return str(kategori).replace(" Şemsiye Fonu", "").strip() or "Diğer"
 
@@ -136,6 +151,7 @@ def tara(p: pd.DataFrame, filtre: str | None = None, n: int = 10) -> str:
     if filtre:
         f = tr_kucuk(filtre)
         esanlam = {"altın": "kıymetli maden", "gümüş": "kıymetli maden", "para": "para piyasas",
+                   "yabancı": "yabancı hisse", "mutlak": "mutlak getiri", "arbitraj": "mutlak getiri",
                    "borç": "borçlanma", "tahvil": "borçlanma", "katılım": "katılım", "sepet": "fon sepeti"}
         kat = esanlam.get(f, f)
         d = d[d["sinif"].map(lambda k: kat in tr_kucuk(k)) | d["kategori"].map(lambda k: kat in tr_kucuk(k))
@@ -156,3 +172,19 @@ def tara(p: pd.DataFrame, filtre: str | None = None, n: int = 10) -> str:
         satir.append("  Para piyasası fonları nakit park yeridir: en fazla TUT alır; listede en iyi getirenler üstte.")
     satir.append("Ayrıntı: /fon KOD")
     return "\n".join(satir)
+
+
+if __name__ == "__main__":
+    # Sınıf denetimi: python src/fon_analiz.py   (sunucuda; bugünkü TEFAS tablosunu kullanır)
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from fon_veri import FonVeri
+    veri_gunu, tablo = FonVeri().anlik()
+    p = puanla(tablo)
+    print(f"Veri günü {veri_gunu} · {len(p)} TEFAS fonu · kural {KURAL}")
+    for ad, g in p.groupby("sinif"):
+        e = g["etiket"].value_counts()
+        print(f"\n{ad}: {len(g)} fon (AL {e.get('AL', 0)} / TUT {e.get('TUT', 0)} / SAT {e.get('SAT', 0)})")
+        for u in g["unvan"].head(4):
+            print(f"   · {u[:70]}")
