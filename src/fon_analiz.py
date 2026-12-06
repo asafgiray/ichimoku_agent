@@ -1,0 +1,123 @@
+"""
+fon_analiz.py — Faz 6, Adım 6.1b: Fon puanlama ve AL / TUT / SAT (kural fon-v0)
+
+KURAL fon-v0 (sezgisel; henüz TEST EDİLMEDİ — karne canlı ölçer, Adım 6.5'te araştırılır):
+  Her dönem için (3 ay, 6 ay, 1 yıl), iki bileşen:
+    a) Kategori içi sıra : fon kendi kategorisinin üst %25'indeyse +1, alt %25'indeyse -1
+    b) Risksiz eşiğe göre: getirisi para piyasası fonlarının MEDYANINDAN yüksekse +1, düşükse -1
+       (para piyasası fonlarının kendisinde b atlanır)
+  Skor = toplam (-6 .. +6).   AL: skor >= +4   SAT: skor <= -3   arası TUT
+  6 ay ve 1 yıl getirisi yoksa (yeni fon): TUT + "geçmişi kısa" notu.
+  Kategoride 5'ten az fon varsa sıra bileşeni hesaplanmaz.
+
+Neden bu kural: "kendi türünde güçlü ve risksiz faizi geçen" fonu öne çıkarır; tek dönemlik şansı
+3 dönemle sınırlar. Bilinen zayıflık: geçmiş getiri geleceği garanti etmez (momentum testimizde gördük).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+KURAL = "fon-v0"
+DONEMLER = [("g3a", "3 ay"), ("g6a", "6 ay"), ("g1y", "1 yıl")]
+AL_ESIK, SAT_ESIK, MIN_KATEGORI = 4, -3, 5
+
+
+def tr_kucuk(s: str) -> str:
+    return s.replace("İ", "i").replace("I", "ı").lower()
+
+
+def ppf_maskesi(df: pd.DataFrame) -> pd.Series:
+    return df["kategori"].map(lambda k: "para piyasas" in tr_kucuk(k))
+
+
+def puanla(df: pd.DataFrame) -> pd.DataFrame:
+    """Tüm fonlar için bileşenler, skor ve etiket (aynı tablo -> her zaman aynı sonuç)."""
+    d = df.copy()
+    ppf = ppf_maskesi(d)
+    ppf_med = {g: d.loc[ppf, g].median() for g, _ in DONEMLER}
+    d["skor"] = 0
+    for g, _ in DONEMLER:
+        grup = d.groupby("kategori")[g]
+        sayi = grup.transform("count")
+        yuzde = grup.rank(pct=True, method="average")
+        sira = np.where(sayi < MIN_KATEGORI, 0, np.where(yuzde >= 0.75, 1, np.where(yuzde <= 0.25, -1, 0)))
+        d[f"sira_{g}"] = np.where(d[g].isna(), 0, sira).astype(int)
+        d[f"yuzde_{g}"] = yuzde
+        d[f"kat_med_{g}"] = grup.transform("median")
+        fark = d[g] - ppf_med[g]
+        esik = np.where(fark > 0, 1, np.where(fark < 0, -1, 0))
+        d[f"ppf_{g}"] = np.where(d[g].isna() | ppf | pd.isna(ppf_med[g]), 0, esik).astype(int)
+        d[f"ppf_fark_{g}"] = fark
+        d[f"ppf_med_{g}"] = ppf_med[g]
+        d["skor"] += d[f"sira_{g}"] + d[f"ppf_{g}"]
+    d["kisa_gecmis"] = d["g6a"].isna() & d["g1y"].isna()
+    d["etiket"] = np.where(d["kisa_gecmis"], "TUT",
+                           np.where(d["skor"] >= AL_ESIK, "AL", np.where(d["skor"] <= SAT_ESIK, "SAT", "TUT")))
+    d["kategori_sayisi"] = d.groupby("kategori")["kod"].transform("count")
+    return d
+
+
+def _y(x) -> str:
+    return "  —  " if pd.isna(x) else f"{x:+6.1f}".replace(".", ",")
+
+
+def rapor(satir: pd.Series, veri_gunu: str, kayit: dict) -> str:
+    s = satir
+    risk = "?" if pd.isna(s["risk"]) else int(s["risk"])
+    ilk = kayit.get("hesaplanma", "")[11:16]
+    out = [f"{s['kod']} — {s['unvan']}",
+           f"Kategori: {s['kategori']} ({int(s['kategori_sayisi'])} fon) · Risk: {risk}/7",
+           f"TAVSİYE: {kayit['etiket']} (skor {int(kayit['skor']):+d} / ±6) · kural {KURAL} · veri {veri_gunu}"
+           + (f" · ilk hesaplama {ilk}" if ilk else ""),
+           "Getiri (%)        1 ay   3 ay   6 ay  1 yıl  yılbaşı",
+           f"  Fon            {_y(s['g1a'])} {_y(s['g3a'])} {_y(s['g6a'])} {_y(s['g1y'])} {_y(s['gyb'])}",
+           f"  Kategori med.         {_y(s['kat_med_g3a'])} {_y(s['kat_med_g6a'])} {_y(s['kat_med_g1y'])}",
+           f"  Para piy. med.        {_y(s['ppf_med_g3a'])} {_y(s['ppf_med_g6a'])} {_y(s['ppf_med_g1y'])}",
+           "Gerekçe:"]
+    for g, ad in DONEMLER:
+        if pd.isna(s[g]):
+            out.append(f"  {ad}: veri yok (0)")
+            continue
+        yuzde = s[f"yuzde_{g}"]
+        dilim = f"kategoride üst %{100 * (1 - yuzde):.0f}" if pd.notna(yuzde) else "kategori küçük"
+        ppf_txt = ("para piyasası fonu (eşik uygulanmaz)" if s[f"ppf_{g}"] == 0 and pd.notna(s[f"ppf_fark_{g}"])
+                   and ppf_maskesi(pd.DataFrame([s])).iloc[0]
+                   else f"risksiz eşiğe göre {_y(s[f'ppf_fark_{g}']).strip()} puan")
+        out.append(f"  {ad}: {dilim} ({s[f'sira_{g}']:+d}) · {ppf_txt} ({s[f'ppf_{g}']:+d})")
+    if s["kisa_gecmis"]:
+        out.append("  Not: 6 ay ve 1 yıl getirisi yok (yeni fon) → değerlendirme için TUT.")
+    if risk != "?" and risk >= 6:
+        out.append("  Risk 6–7: sert düşüşler olağan; kısa vadeli para için uygun değil.")
+    anlam = {"AL": "kendi türünde güçlü ve risksiz getiriyi (para piyasası) geçiyor",
+             "SAT": "risksiz getirinin gerisinde ve/veya kategorisinde zayıf: parayı burada tutmanın gerekçesi zayıf",
+             "TUT": "belirgin bir üstünlük ya da zayıflık yok"}[kayit["etiket"]]
+    out.append(f"Anlamı: {anlam}.")
+    out.append(f"Kural {KURAL} henüz test edilmedi; isabeti karnede canlı ölçülüyor.")
+    return "\n".join(out)
+
+
+def tara(p: pd.DataFrame, filtre: str | None = None, n: int = 10) -> str:
+    d = p
+    if filtre:
+        f = tr_kucuk(filtre)
+        esanlam = {"altın": "kıymetli maden", "gümüş": "kıymetli maden", "para": "para piyasas",
+                   "borç": "borçlanma", "tahvil": "borçlanma", "katılım": "katılım", "sepet": "fon sepeti"}
+        kat = esanlam.get(f, f)
+        d = d[d["kategori"].map(lambda k: kat in tr_kucuk(k)) | d["unvan"].map(lambda u: f in tr_kucuk(str(u)))]
+        if d.empty:
+            kategoriler = sorted(p["kategori"].unique())
+            return f"'{filtre}' ile eşleşen kategori yok. Kategoriler:\n" + "\n".join(f"  • {k}" for k in kategoriler)
+    sayim = d["etiket"].value_counts()
+    bas = (f"{'Tüm fonlar' if not filtre else repr(filtre) + ' (kategori ya da fon adında)'}: {len(d)} fon · "
+           f"AL {sayim.get('AL', 0)} · TUT {sayim.get('TUT', 0)} · SAT {sayim.get('SAT', 0)} (kural {KURAL})")
+    en = d[d["etiket"] == "AL"].sort_values(["skor", "g6a"], ascending=False).head(n)
+    satir = [bas, f"En güçlü {len(en)} AL:"]
+    for _, r in en.iterrows():
+        risk = "?" if pd.isna(r["risk"]) else int(r["risk"])
+        satir.append(f"  {r['kod']:<4} {r['skor']:+d} · 6a {_y(r['g6a']).strip()} · 1y {_y(r['g1y']).strip()} · "
+                     f"risk {risk} · {r['unvan'][:38]}")
+    if en.empty:
+        satir.append("  (bu filtrede AL yok)")
+    satir.append("Ayrıntı: /fon KOD")
+    return "\n".join(satir)

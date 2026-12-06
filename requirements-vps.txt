@@ -1,5 +1,6 @@
-# VPS'te yalnız Faz 5 sistemi çalışır (bot + defter + piyasa). Backtest paketleri gerekmez.
+# VPS'te analiz ve tavsiye botu çalışır (Faz 6). Backtest/araştırma paketleri gerekmez.
 pandas
 numpy
+pyarrow
 alpaca-py
 python-dotenv
