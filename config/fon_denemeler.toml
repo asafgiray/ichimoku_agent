@@ -1,0 +1,25 @@
+# config/fon_denemeler.toml — Fon stratejisi araştırması (Faz 6, Adım 6.5) — EN FAZLA 6 TUR
+# KURAL: Bir tur ÇALIŞTIRILMADAN önce buraya yazılır (hipotez dahil) ve sonradan DEĞİŞTİRİLMEZ.
+# Sonuç kötü çıksa bile tur silinmez; yeni deneme yeni tur numarası alır. Kasa yalnız bir kez, son kural için açılır.
+
+[plan]
+# Kullanıcı onayı 2026-12-06: dönem bölmesi A, başarı eşiği A, veri indirme evet.
+# Sinyal = ayın son işlem günü kapanışı; tutma dönemi bir sonraki sinyale kadar.
+# Veri ~2021-12'de başlıyor; 1 yıllık getiri için 12 ay geçmiş gerekir -> ilk geçerli sinyal 2022 sonu.
+# Eğitim (IS) : tutma dönemi 2023-01 .. 2024-12 başlayan aylar  -> sinyal 2022-12 .. 2024-11 (24 ay)
+# Kasa (OOS)  : tutma dönemi 2025-01 .. 2026-11 başlayan aylar  -> sinyal 2024-12 .. 2026-10 (23 ay)
+is_sinyal = ["2022-12-01", "2024-11-30"]
+kasa_sinyal = ["2024-12-01", "2026-10-31"]
+gecikme_gun = 2          # sinyal günü kapanışı -> alım/satım 2 işlem günü sonraki fiyattan (bilgi + valör gecikmesi)
+basari = "Para piyasası medyanına göre yıllık fazla getiri >= 3 puan VE t >= 2 VE sınıf ortalamasına göre fazla getiri > 0"
+bilinen_yanlilik = "TEFAS yalnız bugün yaşayan fonları listeler (kapanan fonlar yok) -> sonuçlar iyimser"
+kasa_acildi = false
+
+[fon_tur1]
+aciklama = "Taban çizgisi: fon-v0.2 aynen. Her ay sonu puanla, AL alan fonları eşit ağırlıkla bir ay tut."
+kural = "fon-v0.2"
+hipotez = """Kendi sınıfında 3/6/12 aylık getirisi üst çeyrekte olan ve para piyasasını geçen fonlar (kesitsel
+momentum + risksiz eşik) bir sonraki ayda da para piyasasını ve kendi sınıflarının ortalamasını geçer.
+Türkiye'de fon getirilerinde kalıcılık (yönetici becerisi, tema/sektör eğilimi, yavaş yayılan bilgi) olduğu
+varsayılır. Ret durumu: fazla getiri < 3 puan/yıl ya da t < 2 ya da sınıfı yenmiyor."""
+sonuc = ""

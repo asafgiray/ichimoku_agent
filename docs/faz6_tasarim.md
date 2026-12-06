@@ -112,3 +112,9 @@ Fonlar için haber kaynağı yok (TEFAS/KAP'ın açık haber arayüzü yok); kap
 - **Karne:** hisse = SPY'a göre fazla getiri (1 hafta, 1 ay), fon = para piyasası medyanına göre (1 ay).
   Örtüşmeyen günler (h seans / 30 gün arayla); ± ≈ %95 güven aralığı (aynı günün hisseleri bağımlı → iyimser).
   n < 30 anlamlı sayılmaz. Kural terfisi (6.7) bu karneye ve 6.5/6.6 araştırmalarına dayanır.
+
+### Fon stratejisi araştırması (Adım 6.5, ön kayıt 2026-12-06)
+Kullanıcı onayı: dönem bölmesi A (eğitim sinyalleri 2022-12..2024-11, kasa 2024-12..2026-10), başarı eşiği A
+(para piyasası medyanına göre ≥ +3 puan/yıl, t ≥ 2, sınıf ortalamasını da geçmeli), 5 yıllık TEFAS indirmesi.
+En fazla 6 tur (config/fon_denemeler.toml); her tur çalıştırılmadan önce yazılır. Test motoru canlı puanla()
+fonksiyonunun aynısını kullanır; alım/satım sinyalden 2 işlem günü sonra. Bilinen yanlılık: kapanmış fonlar yok.
