@@ -29,7 +29,8 @@ sonuc = """RED (2026-12-06, IS 24 ay): PPF'ye göre +1,56 puan/yıl, t = 0,13, k
 Toplam getiri portföy %118,4 vs para piyasası %117,2 (aynı getiri, çok daha fazla risk). 2023 +15,6 / 2024 -12,5.
 2023'ün fazlası büyük ölçüde tek aya dayanıyor (2023-05 sinyali +17,2 puan: Haziran 2023 kur şoku, döviz/değişken
 fonlar). Ortalama 106 AL fon -> seçim pratikte "piyasa ortalaması". Sınıf içi seçim değer katmıyor (+0,48);
-farkı belirleyen şey hangi SINIFLARIN tutulduğu. 50 fon günlük ±%40 sıçrama nedeniyle dışlandı."""
+farkı belirleyen şey hangi SINIFLARIN tutulduğu. 50 fon günlük ±%40 sıçrama nedeniyle dışlandı.
+DÜZELTİLMİŞ MOTOR (sıçrama yalnız etkilediği dönemde): +1,20 puan/yıl, t = 0,10, sınıfa göre +0,02 -> yine RED."""
 
 [fon_tur2]
 aciklama = "Sınıf rotasyonu: 3, 6 ve 12 aylık medyan getirisinin ÜÇÜNDE de para piyasasını geçen sınıfları eşit ağırlıkla bir ay tut; hiçbiri geçmiyorsa para piyasası."
@@ -44,4 +45,8 @@ hipotez = """Tur 1'in dersi: fon seçimi değil sınıf seçimi belirleyici. Var
 zaman serisi momentumu vardır: son 3/6/12 ayda risksiz getiriyi geçen sınıf sonraki ayda da geçme eğilimindedir
 (Moskowitz-Ooi-Pedersen 2012; Türkiye'de kur ve altın trendlerinin sürekliliği). Kabul: PPF'ye göre >= +3 puan/yıl,
 t >= 2 ve hep-yatırımda sepetinden yüksek getiri."""
-sonuc = ""
+sonuc = """RED (2026-12-06, IS 24 ay): PPF'ye göre +8,96 puan/yıl ama t = 0,86 (< 2); hep-yatırımda sepetine göre +5,24;
+toplam %153,9 vs PPF %117,4; en büyük düşüş -%2,1 (Tur 1: -%3,5). Fazlanın neredeyse TAMAMI tek ay: 2023-05 sinyali
+(yalnız kıymetli maden, +17,5 puan; Haziran 2023 kur şoku). O ay hariç 23 ayın ortalaması ~+0,2 puan/yıl.
+2024'ün son 4 ayında 3 ay para piyasasında (doğru savunma). Güç notu: aylık fazla getirinin oynaklığı ~%4,3; 24 ayda
+t >= 2 için ~+21 puan/yıl gerekir -> bu tasarımla yalnız çok büyük etkiler kanıtlanabilir."""
