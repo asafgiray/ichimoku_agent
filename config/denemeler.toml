@@ -187,4 +187,10 @@ zayıfladığına dair bulgular; düşüş trendine dönen hissede 'düşen bı�
 Kabul (docs/plan_b_momentum.md §5, komisyonsuz, kayma %0,1/taraf): PF >= 1,5; ortalama işlem getirisi > 0 ve ay bloklu
 %90 GA alt > 0; IS yıllarının >= 5/7'si pozitif (2016..2022; momentumdaki 4/6 ile aynı oran); toplam >= 1.000 işlem
 (IS + OOS, kasa açılınca); (strateji - aynı günlerde rastgele hisse) farkının %90 GA alt > 0."""
-sonuc = ""
+sonuc = """RED (2026-12-06): 14.164 işlem, 477 hisse | kazanma %61,2 | PF 1,01 [✗] | ort. +%0,01, %90 GA [-%0,17, +%0,20] [✗] |
+pozitif yıl 5/7 [✓] | strateji - rastgele +%0,04, GA [-%0,04, +%0,12] [✗]. Ort. kazanç +%2,02, ort. kayıp -%3,16, tutma 4 seans.
+Çıkışlar: hedef (SMA5) %78 -> +%1,36; zarar-kes %18 -> -%4,67; boşluklu zarar-kes %3 -> -%6,39; zaman ~%0.
+Ders: hedefe ulaşan işlemlerin kazancını zarar-kes ile kapanan %21 siliyor (0,78 x 1,36 ~ +1,06 ; 0,21 x ~4,9 ~ -1,03).
+Aynı günlerde rastgele hisse -%0,03: SMA5 hedefine dönüşün kendisi seçim avantajı üretmiyor. Kötü yıllar 2018 ve 2022
+(düşüş piyasası: SMA200 üstündeki hisse de düşüyor). Kısa vadeli dönüş etkisinin büyük ABD hisselerinde 2010 sonrası
+zayıfladığı bulgusuyla tutarlı."""
