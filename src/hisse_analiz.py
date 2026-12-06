@@ -152,13 +152,28 @@ def _dilim(y: float) -> str:
     return f"üst %{max(1, round(100 * (1 - y)))}" if y >= 0.5 else f"alt %{max(1, round(100 * y))}"
 
 
+def _isaret(p: int) -> str:
+    return f"{p:+d}".replace("-", "−")
+
+
+def _anlam(etiket: str, bilesen: list[tuple[str, int, str]]) -> str:
+    """Hangi bileşenlerin lehte / aleyhte olduğunu olduğu gibi söyler (abartmadan)."""
+    arti = [ad.lower() for ad, p, _ in bilesen if p > 0]
+    eksi = [ad.lower() for ad, p, _ in bilesen if p < 0]
+    lehte = f"lehte: {', '.join(arti)}" if arti else "lehte gösterge yok"
+    aleyhte = f"aleyhte: {', '.join(eksi)}" if eksi else "aleyhte gösterge yok"
+    bas = {"AL": "alım koşulları oluşmuş", "SAT": "aşağı yönlü tablo: elindeyse çıkmayı düşün, yeni alım için uygun değil",
+           "TUT": "göstergeler karışık: elindeyse tutmaya devam, yeni alım için daha net sinyal beklemek daha iyi"}[etiket]
+    return f"{bas} ({lehte}; {aleyhte})"
+
+
 def rapor(sembol: str, g: dict, mom_yuzde: float, kayit: dict, uye: bool, bayat: bool = False) -> str:
     etiket, skor = kayit["etiket"], int(kayit["skor"])
     _, _, bilesen = puanla(g, mom_yuzde)
     ilk = str(kayit.get("hesaplanma", ""))[11:16]
     k = g["kapanis"]
     out = [f"{sembol} · {'S&P 500 üyesi' if uye else 'S&P 500 dışı (momentum S&P 500 dağılımına göre)'}",
-           f"TAVSİYE: {etiket} (skor {skor:+d} / ±5) · kural {KURAL} · veri {g['tarih']} kapanışı"
+           f"TAVSİYE: {etiket} (skor {_isaret(skor)} / ±5) · kural {KURAL} · veri {g['tarih']} kapanışı"
            + (f" · ilk hesaplama {ilk}" if ilk else "")]
     if bayat:
         out.append("  ⚠ Güncel veri alınamadı; son kaydedilen veriyle hesaplandı.")
@@ -174,28 +189,34 @@ def rapor(sembol: str, g: dict, mom_yuzde: float, kayit: dict, uye: bool, bayat:
             f"  SPY'a göre 3 aylık göreceli güç {_yz(g['rg_63'])}",
             "Gerekçe (skor):"]
     for ad, p, acik in bilesen:
-        out.append(f"  {ad}: {acik} ({p:+d})")
-    # uyarılar
+        out.append(f"  {ad}: {acik} ({_isaret(p)})")
+    uyari = []
     if pd.notna(g["rsi"]) and g["rsi"] >= 75:
-        out.append(f"  Dikkat: RSI {g['rsi']:.0f} → aşırı alım bölgesi; kısa vadeli geri çekilme olasılığı yüksek. "
-                   "Alacaksan tek seferde değil, parça parça.")
-    if pd.notna(g["rsi"]) and g["rsi"] <= 25:
-        out.append(f"  Not: RSI {g['rsi']:.0f} → aşırı satım; tepki yükselişi olabilir ama trend kırılmadan "
-                   "dip avcılığı risklidir.")
+        uyari.append(f"RSI {g['rsi']:.0f} → aşırı alım bölgesi; kısa vadeli geri çekilme olasılığı yüksek. "
+                     "Alacaksan tek seferde değil, parça parça.")
+    if pd.notna(g["rsi"]) and g["rsi"] <= 30:
+        uyari.append(f"RSI {g['rsi']:.0f} → aşırı satım; tepki yükselişi gelebilir ama trend dönmeden "
+                     "dip avcılığı risklidir.")
     if pd.notna(g["d20"]) and g["d20"] >= 0.25:
-        out.append(f"  Dikkat: son 20 seansta olağandışı yükseliş ({_yz(g['d20'], 0)}); sıçramaların ardından sert "
-                   "geri çekilmeler sık görülür.")
+        uyari.append(f"Son 20 seansta olağandışı yükseliş ({_yz(g['d20'], 0)}); sıçramaların ardından sert "
+                     "geri çekilmeler sık görülür.")
+    if pd.notna(g["d20"]) and g["d20"] <= -0.15:
+        uyari.append(f"Son 20 seansta sert düşüş ({_yz(g['d20'], 0)}).")
     if pd.notna(g["sma50"]) and k / g["sma50"] - 1 >= 0.15:
-        out.append(f"  Dikkat: fiyat 50g ortalamanın {_yz(k / g['sma50'] - 1, 0)} üstünde; ortalamaya dönüş riski.")
+        uyari.append(f"Fiyat 50g ortalamanın {_yz(k / g['sma50'] - 1, 0)} üstünde; ortalamaya dönüş riski.")
     if g.get("spy_sma200_ustu") is False:
-        out.append("  Piyasa: SPY 200g ortalamanın altında (genel düşüş eğilimi) → AL sinyalleri daha sık başarısız olur.")
+        uyari.append("Piyasa geneli: SPY 200g ortalamanın altında (düşüş eğilimi) → AL sinyalleri daha sık "
+                     "başarısız olur; alımlarda tutarı küçük tut.")
+    if uyari:
+        out.append("Uyarılar:")
+        out += [f"  • {u}" for u in uyari]
     if etiket != "SAT" and pd.notna(g["atr"]):
         stop = k - 2 * g["atr"]
-        out.append(f"Zarar-kes önerisi: {_sayi(stop)} $ (kapanış − 2×ATR, {_yz(stop / k - 1)}). "
-                   f"Günlük kapanış kijun'un ({_sayi(g['kijun'])} $) altına inerse trend zayıflıyor demektir.")
-    anlam = {"AL": "trend, Ichimoku ve momentum aynı yönde ve güçlü: alım için uygun koşullar",
-             "SAT": "trend ve momentum aşağı yönlü: elindeyse çıkmayı düşün, yeni alım için uygun değil",
-             "TUT": "göstergeler karışık: elindeyse tutmaya devam, yeni alım için daha net sinyal beklemek daha iyi"}
-    out.append(f"Anlamı: {anlam[etiket]}.")
+        out.append(f"Zarar-kes önerisi: {_sayi(stop)} $ (kapanış − 2×ATR, {_yz(stop / k - 1)}).")
+        if pd.notna(g["kijun"]):
+            out.append(f"  Kijun {_sayi(g['kijun'])} $: " +
+                       ("günlük kapanış bunun altına inerse trend zayıflıyor demektir." if k >= g["kijun"] else
+                        "fiyat zaten bunun altında → kısa vadeli trend zayıf; yeniden üstüne çıkması beklenmeli."))
+    out.append(f"Anlamı: {_anlam(etiket, bilesen)}.")
     out.append(f"Kural {KURAL} henüz test edilmedi; isabeti karnede canlı ölçülüyor.")
     return "\n".join(out)

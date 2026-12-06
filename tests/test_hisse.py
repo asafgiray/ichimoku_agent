@@ -168,9 +168,27 @@ def test_tek_sembol_ve_hatalar():
     s = bot.isle({**M, "text": "/analiz H00"})
     assert "TAVSİYE: SAT" in s and "Zarar-kes" not in s
     a = bot.isle({**M, "text": "/analiz H19"})
-    assert "Zarar-kes önerisi" in a and "kijun" in a
-    print("✓ 5) S&P dışı sembol tek başına çekilir; bilinmeyen sembol/yanlış kullanım net mesaj; "
-          "SAT'ta zarar-kes önerisi yok, AL'de var")
+    assert "Zarar-kes önerisi" in a and "Kijun" in a
+    assert "lehte: uzun trend, orta trend, ichimoku, trend gücü, momentum" in a
+    assert "Gerekçe (skor):" in s and "(−1)" in s and "skor −5" in s
+    # gösterge metni: fiyat kijun'un altındaysa "altına inerse" denmez
+    from hisse_analiz import rapor
+    g = gostergeler(VERI[VERI["sembol"] == "H10"], VERI[VERI["sembol"] == "SPY"])
+    g.update(kapanis=g["kijun"] * 0.9, spy_sma200_ustu=False)
+    m = rapor("H10", g, 0.5, {"etiket": "TUT", "skor": 0, "hesaplanma": ""}, True)
+    assert "fiyat zaten bunun altında" in m and "altına inerse" not in m
+    uy = m.index("Uyarılar:")
+    assert m.index("Piyasa geneli") > uy > m.index("Gerekçe"), "piyasa uyarısı gerekçe bölümünde değil"
+    # /analiz bir TEFAS fon koduna -> fon raporu
+    from fon_veri import FonVeri
+    from test_fon import ornek_liste
+    bot.fon_veri = FonVeri(dizin / "anlik", lambda: ornek_liste(), bugun=lambda: saat.t.date(),
+                           fiyat_getir=lambda k: [])
+    f = bot.isle({**M, "text": "/analiz A7"})
+    assert "TEFAS fonu" in f and "kural fon-v0.2" in f
+    print("✓ 5) S&P dışı sembol tek başına çekilir; bilinmeyen sembol net mesaj; SAT'ta zarar-kes yok; "
+          "'Anlamı' lehte/aleyhte bileşenleri sayar; kijun cümlesi fiyata göre; uyarılar ayrı bölümde; "
+          "/analiz FONKODU -> fon raporu")
 
 
 def test_ag_hatasi_bayat():

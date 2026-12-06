@@ -186,8 +186,14 @@ def test_genis_kategori_sinifa_ayrilir():
     assert p.loc["SPP", "sinif"] == PPF and p.loc["SPP", "etiket"] == "TUT", p.loc["SPP", ["sinif", "skor", "etiket"]]
     assert "DIS" not in p.index, "TEFAS'ta işlem görmeyen fon dışarıda"
     assert p.loc["S4", "sinif"] == "Hisse" and p.loc["S0", "etiket"] == "SAT"
+    arb = satir("ARB", "Serbest Şemsiye Fonu", 5, 10, 20, "3")
+    arb["fonUnvan"] = "ARB PORTFÖY İSTATİSTİKSEL ARBİTRAJ HİSSE SENEDİ SERBEST FON"
+    p2 = puanla(normallestir(ornek_liste() + serbest + [arb]))
+    t = tara(p2, "hisse")
+    assert "S4" in t and "ARB" not in t and "sınıf: Hisse" in t, "'hisse' filtresi önce sınıfa bakar"
+    assert "ARB" in tara(p2, "arbitraj"), "sınıf adı tutmayan kelime fon adında aranır"
     print("✓ 8) sınıflar: serbest para piyasası TUT; 'ALTINCI' altın değil; mutlak getiri ve yabancı hisse ayrı; "
-          "TEFAS dışı fonlar hariç")
+          "TEFAS dışı fonlar hariç; /fon_tara önce sınıfa bakar")
 
 
 def test_fiyat_olculeri_ve_hata():

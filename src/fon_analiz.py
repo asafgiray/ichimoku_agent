@@ -205,13 +205,18 @@ def tara(p: pd.DataFrame, filtre: str | None = None, n: int = 10) -> str:
                    "yabancı": "yabancı hisse", "mutlak": "mutlak getiri", "arbitraj": "mutlak getiri",
                    "borç": "borçlanma", "tahvil": "borçlanma", "katılım": "katılım", "sepet": "fon sepeti"}
         kat = esanlam.get(f, f)
-        d = d[d["sinif"].map(lambda k: kat in tr_kucuk(k)) | d["kategori"].map(lambda k: kat in tr_kucuk(k))
-              | d["unvan"].map(lambda u: f in tr_kucuk(str(u)))]
+        sinif_esles = d["sinif"].map(lambda k: kat in tr_kucuk(k))
+        if sinif_esles.any():               # sınıf adı tutuyorsa yalnız o sınıf(lar): "hisse" -> Hisse + Yabancı hisse
+            d = d[sinif_esles]
+        else:                               # tutmuyorsa kategori ya da fon adında ara (ör. "teknoloji", "temettü")
+            d = d[d["kategori"].map(lambda k: kat in tr_kucuk(k)) | d["unvan"].map(lambda u: f in tr_kucuk(str(u)))]
         if d.empty:
             siniflar = sorted(p["sinif"].unique())
             return f"'{filtre}' ile eşleşen fon yok. Sınıflar:\n" + "\n".join(f"  • {k}" for k in siniflar)
     sayim = d["etiket"].value_counts()
-    bas = (f"{'Tüm fonlar' if not filtre else repr(filtre) + ' (sınıf, kategori ya da fon adında)'}: {len(d)} fon · "
+    siniflar = sorted(d["sinif"].unique())
+    kapsam = ("sınıf: " + ", ".join(siniflar)) if len(siniflar) <= 3 else f"{len(siniflar)} sınıf"
+    bas = (f"{'Tüm fonlar' if not filtre else repr(filtre) + ' (' + kapsam + ')'}: {len(d)} fon · "
            f"AL {sayim.get('AL', 0)} · TUT {sayim.get('TUT', 0)} · SAT {sayim.get('SAT', 0)} (kural {KURAL})")
     en = d.sort_values(["skor", "g6a"], ascending=False).head(n)
     satir = [bas, f"En yüksek skorlu {len(en)} fon:"]
