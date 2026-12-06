@@ -1,6 +1,6 @@
 # Faz 6 — Analiz ve Tavsiye Ajanı · Tasarım Belgesi
 
-**Durum:** ÖNERİ — kullanıcı onayı bekliyor (kod bu belge onaylanmadan yazılmaz)
+**Durum:** ONAYLANDI (kullanıcı, 2026-12-06) — ek istekler: haber analizi, günlük kararlılık
 **Tarih:** 2026-12-06 · **İlgili kararlar:** ADR-032 (yön değişikliği), tur bütçesi (fon 6 + hisse 6)
 
 ---
@@ -21,6 +21,8 @@ geçmişte ve canlıda ne kazandırdığı) durur. Kişisel finans bilgisi (maa�
 | Kural sürümü | Tavsiyeyi üreten kuralın sürümü (v0, v1...) karnede ayrı izlenir. Kural değişirse yeni sürüm. |
 | Kanıtlanan terfi eder | Araştırmada (IS/OOS) geçen kurallar tavsiye motoruna v1, v2... olarak girer. |
 | Emir yok | Bot emir vermez; alım/satımı kullanıcı Midas'ta yapar. |
+| **Günlük kararlılık** | Tavsiye yalnız KAPANMIŞ günlük veriden hesaplanır ve (sembol, veri günü, kural sürümü) için BİR KEZ hesaplanıp kaydedilir. Aynı gün kaç kez sorulursa sorulsun aynı tavsiye döner ("ilk hesaplama: 09:05"). Gün içi fiyat ayrı satırda "anlık (bilgi)" olarak gösterilir, etiketi değiştirmez. Etiket ancak yeni bir kapanış gelince değişebilir. |
+| **Haber de sabit** | Haber özeti günde bir kez, sabit saatte üretilir ve saklanır; aynı gün aynı özet döner. |
 
 ## 3. Bileşenler
 
@@ -38,6 +40,7 @@ veri ──► analiz motoru ──► tavsiye katmanı ──► Telegram (komu
 | Analiz | Trend (SMA50/200), Ichimoku durumu, ADX, RSI, 12-1 momentum sırası (S&P 500 içinde), 52 hafta zirve uzaklığı, hacim | 1/3/6/12 ay getiri, enflasyona ve para piyasası fonuna göre gerçek getiri, oynaklık, maks. düşüş, kategori sırası, trend |
 | Tavsiye v0 | Kural tabanlı teknik skor (−5..+5) → AL ≥ +3, SAT ≤ −2, arası TUT | Kategori içi risk ayarlı skor → AL / TUT / SAT |
 | Tarama | S&P 500 günlük tarama: AL'a dönenler, SAT'a dönenler | Tüm fonlar haftalık tarama: kategori liderleri, dönenler |
+| Haber | Alpaca News (Benzinga) başlıkları → günlük özet + haber eğilimi (olumlu/nötr/olumsuz); v0'da etiketi değiştirmez, ayrı bölüm. Karne, haberin katkısını ayrıca ölçer. | TEFAS'ta fon haberi yok; v0'da yok. İleride kategoriye göre makro haber (TCMB, altın, BIST). |
 
 > v0 skorları sezgisel ve henüz test edilmemiştir; bu, her mesajda "kural v0" etiketiyle görünür. Karne
 > birkaç ay içinde v0'ın gerçek isabetini gösterecek. Araştırma hattında geçen kurallar v1 olarak devralır.
@@ -63,12 +66,14 @@ veri ──► analiz motoru ──► tavsiye katmanı ──► Telegram (komu
 
 | Adım | İçerik |
 |---|---|
-| 6.1 | TEFAS veri erişimi (yeni API) + fon veri hattı + `/fon`, `/fon_tara` |
-| 6.2 | Hisse analiz motoru + `/analiz` + izleme listesi + karne kaydı |
-| 6.3 | Zamanlı raporlar (saatlik/günlük/haftalık) + `/tara` + `/karne` |
-| 6.4 | Fon stratejisi araştırması (komisyonsuz; ayrı 6 tur, IS/OOS) |
-| 6.5 | Hisse yeni aileler: geri çekilme alımı, kırılım (kalan 6 tur) + "minimum pozisyon" çıktısı |
-| 6.6 | Geçen kuralların tavsiye motoruna terfisi (v1) |
+| 6.1a | TEFAS erişim sondası (alan adları, bot koruması; bilgisayar + sunucu) |
+| 6.1b | Fon veri hattı + fon analizi + `/fon`, `/fon_tara` (kararlılık kaydıyla) |
+| 6.2 | Hisse analiz motoru + `/analiz` + izleme listesi + tavsiye kaydı (günlük kararlılık) |
+| 6.3 | Haber: Alpaca News + günlük özet/eğilim (önbellekli) |
+| 6.4 | Zamanlı raporlar (saatlik/günlük/haftalık) + `/tara` + `/karne` |
+| 6.5 | Fon stratejisi araştırması (komisyonsuz; ayrı 6 tur, IS/OOS) |
+| 6.6 | Hisse yeni aileler: geri çekilme alımı, kırılım (kalan 6 tur) + "minimum pozisyon" çıktısı |
+| 6.7 | Geçen kuralların tavsiye motoruna terfisi (v1) |
 
 ## 6. Kapsam dışı
 
