@@ -10,7 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from fon_analiz import puanla, tara                     # noqa: E402
+from fon_analiz import PPF, puanla, sinif, tara          # noqa: E402
 from fon_veri import FonVeri, FonVeriHatasi, normallestir   # noqa: E402
 from tavsiye_kaydi import TavsiyeKaydi                  # noqa: E402
 
@@ -137,7 +137,7 @@ def test_bot_komutlari_uc_sorgu():
     assert "TAVSİYE: AL (skor +6" in cevaplar[0] and "ilk hesaplama 09:05" in cevaplar[0]
     t = bot.isle({**m, "text": "/fon_tara altın"})
     assert "A7" in t and "AL" in t
-    assert "eşleşen kategori yok" in bot.isle({**m, "text": "/fon_tara uzay"})
+    assert "eşleşen fon yok" in bot.isle({**m, "text": "/fon_tara uzay"})
     assert "bulunamadı" in bot.isle({**m, "text": "/fon ZZZ"})
     saat.t = datetime(2026, 12, 7, 18, 30)
     bot.zamanli_isler()
@@ -149,7 +149,29 @@ def test_tara_metni():
     p = puanla(normallestir(ornek_liste()))
     t = tara(p, "para")
     assert "'para'" in t and "AL 0" in t
-    print("✓ 7) /fon_tara metni: sayım (AL/TUT/SAT) ve en güçlü AL listesi")
+    assert "nakit park yeri" in t
+    print("✓ 7) /fon_tara metni: sayım (AL/TUT/SAT), en yüksek skorlular; para piyasası notu")
+
+
+def test_genis_kategori_sinifa_ayrilir():
+    """Gerçek veride görülen hata: 'Serbest' içindeki para piyasası fonu +6 AL alıyordu."""
+    assert sinif("Serbest Şemsiye Fonu", "ATA PORTFÖY PARA PİYASASI SERBEST (TL) FON") == PPF
+    assert sinif("Serbest Şemsiye Fonu", "X PORTFÖY HİSSE SENEDİ SERBEST FON") == "Hisse"
+    assert sinif("Değişken Şemsiye Fonu", "A1 CAPİTAL PORTFÖY DEĞİŞKEN FON") == "Değişken"
+    assert sinif("Serbest Şemsiye Fonu", "Y PORTFÖY EUROBOND SERBEST FON") == "Döviz/Eurobond"
+    serbest = [satir(f"S{i}", "Serbest Şemsiye Fonu", g, g * 2, g * 4, "6") for i, g in enumerate([-3, 0, 2, 4, 6])]
+    for r in serbest:
+        r["fonUnvan"] = f"{r['fonKodu']} HİSSE SENEDİ SERBEST FON"
+    sppf = satir("SPP", "Serbest Şemsiye Fonu", 9.9, 20.0, 45.0, "1")
+    sppf["fonUnvan"] = "SPP PORTFÖY PARA PİYASASI SERBEST (TL) FON"
+    disari = satir("DIS", "Serbest Şemsiye Fonu", 99, 99, 99, "7")
+    disari["tefasDurum"] = False
+    p = puanla(normallestir(ornek_liste() + serbest + [sppf, disari])).set_index("kod")
+    assert p.loc["SPP", "sinif"] == PPF and p.loc["SPP", "etiket"] == "TUT", p.loc["SPP", ["sinif", "skor", "etiket"]]
+    assert "DIS" not in p.index, "TEFAS'ta işlem görmeyen fon dışarıda"
+    assert p.loc["S4", "sinif"] == "Hisse" and p.loc["S0", "etiket"] == "SAT"
+    print("✓ 8) geniş 'Serbest' kategorisi sınıflara ayrılıyor: serbest para piyasası fonu artık TUT (AL değil); "
+          "TEFAS dışı fonlar hariç")
 
 
 if __name__ == "__main__":
