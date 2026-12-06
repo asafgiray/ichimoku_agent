@@ -90,6 +90,11 @@ def test_tara():
     m = bot.isle({**th.M, "text": "/tara"})
     assert "S&amp;P 500 taraması" in m and "Önceki gün kaydı yok" in m and "En güçlü AL" in m and "H19" in m
     assert gecerli_mi(m)[0], gecerli_mi(m)
+    import rapor_komutlari as rk
+    rk.TAM_GUN_ESIK["hisse"] = 2                     # sentetik evren küçük (20 hisse)
+    _ekle(bot, "hisse", "H05", "2026-12-05", "SAT")   # tek kayıtlı gün (ör. işlemden kalkan hissenin son günü)
+    m = bot.isle({**th.M, "text": "/tara"})
+    assert "Önceki gün kaydı yok" in m, "tek tük kayıtlı gün 'önceki gün' sayılmaz"
     _ekle(bot, "hisse", "H19", "2026-12-04", "TUT")
     _ekle(bot, "hisse", "H00", "2026-12-04", "TUT")
     m = bot.isle({**th.M, "text": "/tara"})
@@ -97,7 +102,8 @@ def test_tara():
     yeni_sat = m[m.index("Yeni SAT"):m.index("En güçlü")]
     assert "H19" in yeni_al and "H00" in yeni_sat and "04.12 kapanışına göre" in m
     assert gecerli_mi(m)[0]
-    print("✓ 3) /tara: AL/TUT/SAT sayımı, önceki kapanışa göre yeni AL ve yeni SAT, en güçlü AL'lar")
+    rk.TAM_GUN_ESIK["hisse"] = 200
+    print("✓ 3) /tara: AL/TUT/SAT sayımı, önceki TAM kayıt gününe göre yeni AL ve yeni SAT, en güçlü AL'lar")
 
 
 def test_sabah_ozeti():
@@ -161,6 +167,8 @@ def test_karne_ve_haftalik():
     bot, saat, th = kur()
     m = bot.isle({**th.M, "text": "/karne"})
     assert "Henüz kayıt yok" in m
+    import rapor_komutlari as rk
+    rk.TAM_GUN_ESIK["hisse"] = 2                     # sentetik evren küçük
     panel = th.VERI
     gunler = sorted(panel[panel["sembol"] == "SPY"]["date"])[-80:-30]
     for d in gunler:
@@ -174,6 +182,7 @@ def test_karne_ve_haftalik():
     h = g_haftalik(bot)
     assert len(h) == 2 and "Haftalık fon raporu" in h[1] and "Kıymetli maden" in h[1]
     assert all(gecerli_mi(x)[0] for x in h), [gecerli_mi(x) for x in h]
+    rk.TAM_GUN_ESIK["hisse"] = 200
     print("✓ 6) /karne: kayıt yokken açıklama, kayıt varken 1 hafta / 1 ay tabloları; haftalık rapor = karne + "
           "fon sınıf liderleri")
 

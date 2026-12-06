@@ -46,11 +46,12 @@ def evren(n_hisse=20):
     parca = [seri(f"H{i:02d}", -0.003 + 0.006 * i / (n_hisse - 1), tohum=i) for i in range(n_hisse)]
     parca.append(seri("SPY", 0.0006, tohum=99))
     parca.append(seri("KISA", 0.002, n=120, tohum=7))         # S&P dışı, kısa geçmiş
+    parca.append(seri("ESKI", 0.001, son="2026-10-01", tohum=8))   # listede ama artık işlem görmüyor
     return pd.concat(parca, ignore_index=True)
 
 
 VERI = evren()
-UYE_CSV = "date,tickers\n2026-08-18,\"" + ",".join([f"H{i:02d}" for i in range(20)] +
+UYE_CSV = "date,tickers\n2026-08-18,\"" + ",".join([f"H{i:02d}" for i in range(20)] + ["ESKI"] +
                                                    [f"Z{i:03d}" for i in range(400)]) + "\"\n"
 
 
@@ -252,8 +253,13 @@ def test_izleme_listesi_ve_gunluk_gorev():
         h19 = db.execute("SELECT etiket, skor FROM tavsiyeler WHERE tur='hisse' AND sembol='H19'").fetchall()
     assert n == 20, n
     assert h19 == [("AL", 5.0)], "günlük görev, /analiz'in yazdığı kaydı değiştirmez"
+    with sqlite3.connect(bot.tavsiye_kaydi.yol) as db:
+        eski = db.execute("SELECT COUNT(*) FROM tavsiyeler WHERE sembol='ESKI'").fetchone()[0]
+    assert eski == 0, "işlem görmeyen hisse günlük kayda girmez"
+    e = bot.isle({**M, "text": "/analiz ESKI"})
+    assert "Son işlem verisi 01.10.2026" in e and "işlem görmüyor olabilir" in e
     print("✓ 7) izleme listesi: /ekle /cikar /liste (hisse + fon), geçersiz sembol eklenmez; "
-          "günlük görev S&P 500'ün tamamını karne için kaydediyor")
+          "günlük görev S&P 500'ün tamamını karne için kaydediyor; işlem görmeyen hisse kayda girmez ve uyarılır")
 
 
 def test_hatali_sembol_grubu_bozmaz():

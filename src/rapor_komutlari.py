@@ -45,11 +45,21 @@ def _kayitlar(yol, tur: str, kural: str, veri_gunu: str | None = None) -> pd.Dat
         return pd.DataFrame(db.execute(q, a).fetchall(), columns=["sembol", "veri_gunu", "etiket", "skor", "ayrinti"])
 
 
-def _onceki_gun(yol, tur: str, kural: str, veri_gunu: str) -> str | None:
+TAM_GUN_ESIK = {"hisse": 200, "fon": 300}     # bir veri gününün "tam kayıt günü" sayılması için en az kayıt
+
+
+def _tam_gunler(yol, tur: str, kural: str) -> list[str]:
+    """Günlük toplu kaydın yapıldığı veri günleri. Tek tük kayıtlı günler (işlemden kalkmış hissenin son günü,
+    elle sorgu) karne ve 'önceki gün' karşılaştırmasına girmez."""
     with sqlite3.connect(yol) as db:
-        r = db.execute("SELECT MAX(veri_gunu) FROM tavsiyeler WHERE tur=? AND kural=? AND veri_gunu<?",
-                       (tur, kural, veri_gunu)).fetchone()
-    return r[0] if r and r[0] else None
+        r = db.execute("SELECT veri_gunu FROM tavsiyeler WHERE tur=? AND kural=? GROUP BY veri_gunu "
+                       "HAVING COUNT(*) >= ? ORDER BY veri_gunu", (tur, kural, TAM_GUN_ESIK[tur])).fetchall()
+    return [x[0] for x in r]
+
+
+def _onceki_gun(yol, tur: str, kural: str, veri_gunu: str) -> str | None:
+    onceki = [g for g in _tam_gunler(yol, tur, kural) if g < veri_gunu]
+    return onceki[-1] if onceki else None
 
 
 def _onceki_etiket(yol, tur: str, sembol: str, kural: str, veri_gunu: str) -> str | None:
@@ -279,6 +289,7 @@ def k_karne(bot, arg: list[str]) -> str:
     _, kayit = hisse_kaynak(bot)
     out = ["📊 <b>Karne</b> — tavsiyeler sonra ne getirdi?"]
     hk = _kayitlar(kayit.yol, "hisse", HISSE_KURAL)
+    hk = hk[hk["veri_gunu"].isin(_tam_gunler(kayit.yol, "hisse", HISSE_KURAL))]
     out += ["", f"<b>Hisse</b> <i>({HISSE_KURAL} · SPY'a göre fazla getiri, %)</i>"]
     if hk.empty:
         out.append(i("Henüz kayıt yok."))
@@ -297,6 +308,7 @@ def k_karne(bot, arg: list[str]) -> str:
                 else:
                     out += [f"{ad} sonra <i>({n_gun} ölçüm günü)</i>", pre(_karne_tablosu(oz))]
     fk = _kayitlar(kayit.yol, "fon", FON_KURAL)
+    fk = fk[fk["veri_gunu"].isin(_tam_gunler(kayit.yol, "fon", FON_KURAL))]
     out += ["", f"<b>Fon</b> <i>({FON_KURAL} · para piyasasına göre fazla getiri, %, 1 ay)</i>"]
     if fk.empty:
         out.append(i("Henüz kayıt yok."))

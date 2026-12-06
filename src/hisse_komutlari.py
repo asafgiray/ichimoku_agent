@@ -87,7 +87,12 @@ def k_analiz(bot, arg: list[str]) -> str:
             return f"{s} bir TEFAS fonu → fon analizi (/fon {s}):\n" + k_fon(bot, [s])
         return f"{s} için veri bulunamadı. Sembolü kontrol et (ABD borsası, ör. AAPL, MSFT, VOO; fon için /fon KOD)."
     g, my, t, uye, bayat = r
-    return rapor(s, g, my, t, uye, bayat) + "\n\n" + "\n".join(_haber_satirlari(bot, s, kisa=True))
+    metin = rapor(s, g, my, t, uye, bayat)
+    son_seans = pd.Timestamp(_baglam(bot)[1]["date"].max()).date().isoformat()
+    if g["tarih"] < son_seans:
+        metin += (f"\n\n⚠️ Son işlem verisi {g['tarih'][8:10]}.{g['tarih'][5:7]}.{g['tarih'][:4]}: hisse artık işlem "
+                  "görmüyor olabilir (birleşme, satın alma ya da borsadan çekilme). Tavsiye o güne aittir.")
+    return metin + "\n\n" + "\n".join(_haber_satirlari(bot, s, kisa=True))
 
 
 def _haber(bot) -> HaberAnaliz:
@@ -224,7 +229,10 @@ def g_hisse_gunluk(bot) -> list[str]:
     if var >= 0.9 * len(uyeler):                     # bu veri günü zaten kaydedilmiş (sabah görevi / /tara)
         return []
     satirlar = []
+    son_seans = pd.Timestamp(spy["date"].max())
     for s, df in panel[panel["sembol"] != "SPY"].groupby("sembol", sort=False):
+        if pd.Timestamp(df["date"].max()) < son_seans:
+            continue                                 # işlem görmüyor (birleşme / borsadan çekilme): kayda girmez
         try:
             g = gostergeler(df, spy)
         except Exception:
