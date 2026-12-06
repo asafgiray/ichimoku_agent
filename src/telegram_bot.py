@@ -226,8 +226,14 @@ def main() -> None:
     if not token:
         raise SystemExit(".env'de TELEGRAM_BOT_TOKEN yok (BotFather'dan al).")
     kid = os.getenv("TELEGRAM_KULLANICI_ID", "").strip()
-    from fon_komutlari import GOREVLER as FON_GOREVLER, KOMUTLAR as FON_KOMUTLAR
-    bot = Bot(TelegramAPI(token), int(kid) if kid else None, komutlar=FON_KOMUTLAR, gorevler=FON_GOREVLER)
+    import fon_komutlari
+    import hisse_komutlari
+    komutlar, gorevler = {}, {}
+    for m in (hisse_komutlari, fon_komutlari):
+        komutlar.update(m.KOMUTLAR)
+        for tur, liste in m.GOREVLER.items():
+            gorevler.setdefault(tur, []).extend(liste)
+    bot = Bot(TelegramAPI(token), int(kid) if kid else None, komutlar=komutlar, gorevler=gorevler)
     print("Bot dinliyor (durdurmak için Ctrl+C)." + ("" if kid else " Kimlik tanımsız: Telegram'dan /kimim yaz."))
     bot.dinle()
 

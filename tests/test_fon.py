@@ -208,8 +208,9 @@ def test_fiyat_olculeri_ve_hata():
     assert "alınamadı" in m and "TAVSİYE: AL" in m
     sic = p.loc["A7"].copy()
     sic["g1a"] = 63.3
+    sic["kategori"] = "Serbest Şemsiye Fonu"
     m2 = rapor(sic, "2026-12-07", {"etiket": "AL", "skor": 6, "hesaplanma": ""}, None)
-    assert "olağandışı yükseliş (+%63)" in m2 and "üst %1" in m2
+    assert "olağandışı yükseliş (+%63)" in m2 and "üst %1" in m2 and "nitelikli yatırımcı" in m2
     print("✓ 9) fiyat ölçüleri elle aynı (maks. düşüş −%10); TEFAS fiyatı vermezse rapor yine tavsiye verir; "
           "aylık +%30 üstü sıçramada uyarı")
 

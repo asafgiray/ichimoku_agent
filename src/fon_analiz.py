@@ -180,7 +180,10 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | N
                    "çekilmeler sık görülür; tek seferde değil parça parça ve küçük tutarla almak daha temkinli.")
     if s["sinif"] == "Serbest":
         out.append("  Not: geniş 'Serbest' türü, stratejisi adından anlaşılmıyor; içeriğini Midas'ta 'Fon Detayları'ndan "
-                   "kontrol et. Serbest fonlar nitelikli yatırımcıya yöneliktir; alım şartlarına bak.")
+                   "kontrol et.")
+    if "serbest" in tr_kucuk(str(s["kategori"])) or "serbest" in tr_kucuk(str(s["unvan"])):
+        out.append("  Not: Serbest fon → nitelikli yatırımcıya yöneliktir; Midas'ta alım şartı (ör. yatırımcı beyanı, "
+                   "asgari tutar) çıkabilir, alımdan önce kontrol et.")
     if risk != "?" and risk >= 6:
         out.append("  Risk 6–7: sert düşüşler olağan; kısa vadeli para için uygun değil.")
     anlam = {"AL": "kendi sınıfında güçlü ve risksiz getiriyi (para piyasası) geçiyor",

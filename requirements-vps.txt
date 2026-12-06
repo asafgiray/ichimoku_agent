@@ -4,3 +4,4 @@ numpy
 pyarrow
 alpaca-py
 python-dotenv
+tzdata

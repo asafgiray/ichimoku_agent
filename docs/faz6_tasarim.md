@@ -78,3 +78,20 @@ veri ──► analiz motoru ──► tavsiye katmanı ──► Telegram (komu
 ## 6. Kapsam dışı
 
 Maaş, borç, bakiye, kova/defter takibi (ADR-032 ile kaldırıldı). Otomatik emir. BIST hisseleri (istenirse sonra).
+
+## Ek A — Kural sürümleri (canlı karnede ölçülür; test edilmeden "kanıtlanmış" sayılmaz)
+
+### fon-v0.2 (2026-12-06)
+Tanım `src/fon_analiz.py` başlığında. Sıçrama uyarısı (1 ay ≥ %30) ve Serbest notu yalnız bilgi; skoru değiştirmez.
+
+### hisse-v0 (2026-12-06, Adım 6.2)
+Beş bileşen, her biri +1 / 0 / −1: uzun trend (kapanış vs SMA200), orta trend (SMA50 vs SMA200),
+Ichimoku (kapanış bulutun üstü / içi / altı), trend gücü (ADX ≥ 20 iken +DI / −DI yönü),
+12-1 momentum (güncel S&P 500 içinde üst %30 / alt %30). Skor −5..+5; AL ≥ +3, SAT ≤ −3, aksi TUT;
+200 seanstan kısa geçmiş TUT. Ders kitabı parametreleri, optimize edilmez.
+Bilgi (skora girmez): RSI, 2×ATR zarar-kes önerisi, kijun, 52 hafta zirvesi, oynaklık, hacim, SPY rejimi.
+Dürüstlük notu: bileşenlerin bir kısmı (Ichimoku, 12-1 momentum) Tur 1–9'da tek başına PF ≥ 1,5 hedefine
+ulaşmadı. hisse-v0 bir işlem sistemi değil, göstergelerin özetidir; değeri karnede ölçülecek.
+
+**Veri günü:** Hisse tavsiyesi son TAMAMLANMIŞ seansla hesaplanır; yeni veri günü 17:30 ET'de başlar
+(TSİ 00:30 yaz / 01:30 kış). Türkiye'de bir takvim günü içinde hisse tavsiyesi değişmez.
