@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from haber import HaberAnaliz, HaberHatasi, bolum
 from hisse_analiz import KURAL, gostergeler, momentum_dagilimi, puanla, rapor, yuzdelik
 from hisse_veri import HisseVeri, HisseVeriHatasi
 from tavsiye_kaydi import TavsiyeKaydi
@@ -85,7 +86,36 @@ def k_analiz(bot, arg: list[str]) -> str:
             return f"{s} bir TEFAS fonu → fon analizi (/fon {s}):\n" + k_fon(bot, [s])
         return f"{s} için veri bulunamadı. Sembolü kontrol et (ABD borsası, ör. AAPL, MSFT, VOO; fon için /fon KOD)."
     g, my, t, uye, bayat = r
-    return rapor(s, g, my, t, uye, bayat)
+    return rapor(s, g, my, t, uye, bayat) + "\n" + "\n".join(_haber_satirlari(bot, s, kisa=True))
+
+
+def _haber(bot) -> HaberAnaliz:
+    if not hasattr(bot, "haber_analiz"):
+        bot.haber_analiz = HaberAnaliz(simdi=bot.simdi)
+    return bot.haber_analiz
+
+
+def _haber_satirlari(bot, sembol: str, kisa: bool) -> list[str]:
+    """Haber bölümü; haber tarafındaki hiçbir hata analizi bozmaz."""
+    try:
+        return bolum(_haber(bot).ozet(sembol), kisa)
+    except HaberHatasi as e:
+        return [f"Haberler: şu an alınamadı ({e}). Biraz sonra yeniden dene."]
+    except Exception as e:                                  # beklenmeyen: logla, analizi yine ver
+        import logging
+        logging.getLogger(__name__).exception("haber bölümü")
+        return [f"Haberler: beklenmeyen hata ({type(e).__name__})."]
+
+
+def k_haber(bot, arg: list[str]) -> str:
+    s = _sembol(arg, "/haber SEMBOL  (ör. /haber NVDA)")
+    satir = [f"{s} — haber özeti"] + _haber_satirlari(bot, s, kisa=False)
+    try:
+        n, usd = _haber(bot).aylik_maliyet()
+        satir.append(f"Bu ay {n} özet · tahmini maliyet ${usd:.3f}".replace(".", ","))
+    except Exception:
+        pass
+    return "\n".join(satir)
 
 
 # ----------------------------------------------------------------------------- izleme listesi
@@ -205,6 +235,7 @@ def g_hisse_gunluk(bot) -> list[str]:
 
 KOMUTLAR = {
     "/analiz": (k_analiz, "hisse analizi ve tavsiye: /analiz SEMBOL"),
+    "/haber": (k_haber, "hisse haberleri ve Türkçe özet: /haber SEMBOL"),
     "/liste": (k_liste, "izleme listesi ve bugünkü tavsiyeler"),
     "/ekle": (k_ekle, "listeye ekle: /ekle AAPL · /ekle fon AU1"),
     "/cikar": (k_cikar, "listeden çıkar: /cikar AAPL · /cikar fon AU1"),

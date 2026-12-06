@@ -95,3 +95,10 @@ ulaşmadı. hisse-v0 bir işlem sistemi değil, göstergelerin özetidir; değer
 
 **Veri günü:** Hisse tavsiyesi son TAMAMLANMIŞ seansla hesaplanır; yeni veri günü 17:30 ET'de başlar
 (TSİ 00:30 yaz / 01:30 kış). Türkiye'de bir takvim günü içinde hisse tavsiyesi değişmez.
+
+### Haber özeti (2026-12-06, Adım 6.3)
+Kaynak Alpaca News (Benzinga), özet Claude Haiku 5.5 (config [haber]). Pencere: veri kesimi günü 17:30 ET'ye kadar
+son 7 gün → gün içinde sabit; (sembol, kesim) başına bir özet, `haber_ozetleri` tablosunda. Ton
+(olumlu/olumsuz/karışık/nötr) kaydedilir ama **skora girmez**; isabeti karnede ölçülür, kanıtlanırsa sonraki
+kural sürümüne aday olur. Anahtar yoksa / günlük sınır dolduysa yalnız başlıklar (kaydedilmez).
+Fonlar için haber kaynağı yok (TEFAS/KAP'ın açık haber arayüzü yok); kapsam dışı.

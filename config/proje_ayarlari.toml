@@ -140,3 +140,12 @@ portfoy_slot = 3          # ADR-025: portföy düzeyinde risk (900 $ / 3)
 sermaye_usd = 900
 rastgele_cekilis = 20     # beta/alfa kıyası: işlem başına rastgele hisse sayısı
 duyarlilik_komisyon_usd = 0.35   # ADR-026: IBKR Pro Tiered minimumu, yalnız bilgi
+
+[haber]
+# Faz 6, Adım 6.3 — Alpaca News (Benzinga) + Claude özeti. Özet tavsiye skorunu DEĞİŞTİRMEZ (bilgi).
+model = "claude-haiku-5-5"
+pencere_gun = 7               # son 7 günün haberleri (hisse veri kesimine bağlı -> gün içinde sabit)
+en_fazla_haber = 15           # modele giden haber sayısı (maliyet sınırı)
+gunluk_ozet_limiti = 60       # günde en fazla bu kadar özet; aşılırsa yalnız başlıklar
+fiyat_girdi_usd_milyon = 0.10 # Haiku 5.5, 1M girdi token (aylık maliyet tahmini için)
+fiyat_cikti_usd_milyon = 0.50 # Haiku 5.5, 1M çıktı token

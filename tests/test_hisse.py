@@ -136,6 +136,10 @@ def _bot(dizin, saat, bar_getir, metin_cagri=None):
     from test_fon import ornek_liste
     bot.fon_veri = FonVeri(dizin / "fon" / "anlik", lambda: ornek_liste(), bugun=lambda: saat().date(),
                            fiyat_getir=lambda k: [])
+    # Haber kaynağı da sahte (Alpaca News / Claude'a bağlanmaz); haber yok -> özet çağrısı da yok
+    from haber import VARSAYILAN as HABER_AYAR, HaberAnaliz
+    bot.haber_analiz = HaberAnaliz(dizin / "t.sqlite", lambda s, b, e: [], lambda *a: ("{}", 0, 0),
+                                   anahtar_var=lambda: True, simdi=saat, ayar=HABER_AYAR)
     return bot
 
 
