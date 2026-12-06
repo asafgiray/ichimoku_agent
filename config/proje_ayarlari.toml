@@ -140,25 +140,3 @@ portfoy_slot = 3          # ADR-025: portföy düzeyinde risk (900 $ / 3)
 sermaye_usd = 900
 rastgele_cekilis = 20     # beta/alfa kıyası: işlem başına rastgele hisse sayısı
 duyarlilik_komisyon_usd = 0.35   # ADR-026: IBKR Pro Tiered minimumu, yalnız bilgi
-
-[kovalar]
-# Faz 5 — Üç kova (ADR-029, ADR-030; docs/faz5_tasarim.md). Değişiklikler kullanıcı onayıyla.
-# "1 ay" = o ayın konut taksiti (kisisel.toml taksit planı) + değişken zorunlu giderler.
-tampon_alt_ay = 2               # bunun altında birikimin TAMAMI tampona
-tampon_ust_ay = 6               # bunun üstünde birikimin TAMAMI çekirdeğe
-ara_bolge_tampon_orani = 0.5    # 2-6 ay arasında birikimin tampona giden payı
-tampon_araci = "TL para piyasası fonu / vadeli mevduat"
-kisa_vade_ay = 12               # 12 ay içinde gerekecek para hisse/ETF'e girmez (ADR-030)
-uydu_gercek_para = false        # uydu yalnız paper trading; kanıtlanınca kullanıcı onayıyla açılır
-tampon_kritik_ay = 1            # tampon bunun altına düşerse uyarı
-tampon_ileri_bakis_ay = 2       # tamponun "1 ay"ı = bu ay ve sonraki 2 ayın EN YÜKSEK gideri (0 = yalnız bu ay)
-cekirdek_etf = "VOO"
-alim_esigi_usd = 300            # bekleyen bu tutarı geçince alım önerisi (komisyon %0,5)
-ceyrek_sonu_aylari = [3, 6, 9, 12]
-ceyrek_sonu_min_usd = 50        # çeyrek sonunda bu tutarın üstü varsa eşiği beklemeden al
-kur_makasi_yuzde = 0.5          # TL -> USD çevirimde temkinli makas (gerçekleşen kuru sen girersin)
-limit_payi_yuzde = 0.3          # limit emir fiyatı = son fiyat x (1 + pay)
-min_emir_usd = 1                # Midas kesirli hisse alt sınırı
-dusus_esikleri_yuzde = [15, 25, 35]   # çekirdek zirveden düşüş bildirimleri (satış önerisi DEĞİL)
-hedef_aylik_gelir_usd = 100     # ~5.000 TL (2026-11 değeriyle)
-cekim_oranlari = [0.04, 0.08]   # temkinli / iyimser sürdürülebilir çekim oranı

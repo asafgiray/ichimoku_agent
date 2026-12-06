@@ -1,4 +1,4 @@
-# /etc/systemd/system/kova-bot.service — Faz 5 Telegram botu (günlük kontrol ve haftalık yedek dahil)
+# /etc/systemd/system/kova-bot.service — Analiz ve tavsiye botu (Faz 6; zamanlı raporlar dahil)
 [Unit]
 Description=Kova asistani Telegram botu
 After=network-online.target
