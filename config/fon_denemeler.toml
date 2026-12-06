@@ -14,6 +14,7 @@ gecikme_gun = 2          # sinyal günü kapanışı -> alım/satım 2 işlem g�
 basari = "Para piyasası medyanına göre yıllık fazla getiri >= 3 puan VE t >= 2 VE sınıf ortalamasına göre fazla getiri > 0"
 bilinen_yanlilik = "TEFAS yalnız bugün yaşayan fonları listeler (kapanan fonlar yok) -> sonuçlar iyimser"
 kasa_acildi = false
+durum = "DURAKLATILDI (2026-12-06, kullanıcı kararı A): 2 tur kullanıldı (ikisi de RED), 4 tur saklı. Karnede canlı veri birikince devam."
 motor_notu = """2026-12-06: fon_tur1 çalıştıktan sonra motorda look-ahead bulundu: günlük ±%40 sıçramalı 50 fon 5 yılın
 TAMAMINDAN dışlanıyordu (gelecekteki sıçrama geçmişteki evreni etkiliyordu). Düzeltme: fon yalnız sıçramanın etkilediği
 dönemde dışlanır. fon_tur1 düzeltilmiş motorla yeniden çalıştırılır; iki sonuç da kayıtta kalır."""

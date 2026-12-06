@@ -219,7 +219,8 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | N
         anlam = ("para piyasası fonu = nakit park yeri (AL/SAT değil, TUT); sınıfının "
                  + ("üst" if kayit["skor"] >= 2 else "alt" if kayit["skor"] <= -2 else "orta") + " diliminde")
     out += ["", f"💡 <b>Anlamı:</b> {esc(anlam)}.",
-            i(f"Kural {KURAL} henüz test edilmedi; isabeti karnede canlı ölçülüyor.")]
+            i(f"Kural {KURAL} geçmiş testte (2023–24) para piyasasını anlamlı biçimde geçemedi; skor bilgi "
+              "amaçlıdır. İsabeti karnede canlı ölçülüyor.")]
     return "\n".join(out)
 
 
@@ -254,7 +255,8 @@ def tara(p: pd.DataFrame, filtre: str | None = None, n: int = 10) -> str:
         satir.append(f"      {esc(_kisa_ad(r['unvan']))}")
     if (d["sinif"] == PPF).all():
         satir += ["", i("Para piyasası fonları nakit park yeridir: en fazla TUT alır; en iyi getirenler üstte.")]
-    satir += ["", "Ayrıntı: /fon KOD"]
+    satir += ["", i(f"{KURAL} geçmiş testte para piyasasını anlamlı geçemedi; skor bilgi amaçlıdır."),
+              "Ayrıntı: /fon KOD"]
     return "\n".join(satir)
 
 
