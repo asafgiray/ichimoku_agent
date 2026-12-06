@@ -143,6 +143,43 @@ def test_maliyet():
           f"ayda ${usd / 2 * 30 * 30:.2f})")
 
 
+def test_istek_govdesi():
+    """Gerçek API çağrısının gövdesi: Haiku 5.5 'temperature' kabul etmiyor (sunucuda 400 alındı)."""
+    import haber
+    gonderilen = {}
+
+    class Yanit:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps({"content": [{"type": "text", "text": CEVAP}],
+                               "usage": {"input_tokens": 10, "output_tokens": 5}}).encode()
+
+    def sahte_urlopen(istek, timeout=None):
+        gonderilen["govde"] = json.loads(istek.data)
+        gonderilen["basliklar"] = {k.lower(): v for k, v in istek.header_items()}
+        return Yanit()
+    import os
+    eski_url, eski_env = urllib.request.urlopen, os.environ.get("ANTHROPIC_API_KEY")
+    urllib.request.urlopen, os.environ["ANTHROPIC_API_KEY"] = sahte_urlopen, "test-anahtari"
+    try:
+        metin, gi, co = haber._anthropic_cagir("sistem", "metin", "claude-haiku-5-5")
+    finally:
+        urllib.request.urlopen = eski_url
+        if eski_env is None:
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+        else:
+            os.environ["ANTHROPIC_API_KEY"] = eski_env
+    g = gonderilen["govde"]
+    assert "temperature" not in g and g["model"] == "claude-haiku-5-5" and g["system"] == "sistem"
+    assert gonderilen["basliklar"]["x-api-key"] == "test-anahtari" and (metin, gi, co) == (CEVAP, 10, 5)
+    print("✓ 7a) Claude isteği: temperature gönderilmiyor; anahtar başlıkta; metin ve token sayıları okunuyor")
+
+
 def test_bot_entegrasyonu():
     import test_hisse as th
     from hisse_komutlari import KOMUTLAR

@@ -101,7 +101,9 @@ def _anthropic_cagir(sistem: str, metin: str, model: str, en_fazla_token: int = 
     anahtar = os.getenv("ANTHROPIC_API_KEY", "").strip()
     if not anahtar:
         raise HaberHatasi("ANTHROPIC_API_KEY tanımlı değil")
-    govde = json.dumps({"model": model, "max_tokens": en_fazla_token, "temperature": 0, "system": sistem,
+    # temperature gönderilmez: Haiku 5.5 bu parametreyi reddediyor (400). Kararlılık zaten kayıtla sağlanıyor
+    # (sembol, kesim başına tek özet), modelin rastgeleliği kullanıcıya yansımaz.
+    govde = json.dumps({"model": model, "max_tokens": en_fazla_token, "system": sistem,
                         "messages": [{"role": "user", "content": metin}]}).encode("utf-8")
     istek = urllib.request.Request("https://api.anthropic.com/v1/messages", data=govde, method="POST", headers={
         "x-api-key": anahtar, "anthropic-version": "2023-06-01", "content-type": "application/json"})
