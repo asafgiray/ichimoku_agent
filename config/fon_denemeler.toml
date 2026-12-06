@@ -22,4 +22,8 @@ hipotez = """Kendi sınıfında 3/6/12 aylık getirisi üst çeyrekte olan ve pa
 momentum + risksiz eşik) bir sonraki ayda da para piyasasını ve kendi sınıflarının ortalamasını geçer.
 Türkiye'de fon getirilerinde kalıcılık (yönetici becerisi, tema/sektör eğilimi, yavaş yayılan bilgi) olduğu
 varsayılır. Ret durumu: fazla getiri < 3 puan/yıl ya da t < 2 ya da sınıfı yenmiyor."""
-sonuc = ""
+sonuc = """RED (2026-12-06, IS 24 ay): PPF'ye göre +1,56 puan/yıl, t = 0,13, kazanan ay %42; sınıfa göre +0,48 puan/yıl.
+Toplam getiri portföy %118,4 vs para piyasası %117,2 (aynı getiri, çok daha fazla risk). 2023 +15,6 / 2024 -12,5.
+2023'ün fazlası büyük ölçüde tek aya dayanıyor (2023-05 sinyali +17,2 puan: Haziran 2023 kur şoku, döviz/değişken
+fonlar). Ortalama 106 AL fon -> seçim pratikte "piyasa ortalaması". Sınıf içi seçim değer katmıyor (+0,48);
+farkı belirleyen şey hangi SINIFLARIN tutulduğu. 50 fon günlük ±%40 sıçrama nedeniyle dışlandı."""

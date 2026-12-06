@@ -42,7 +42,7 @@ def _cevir(satirlar: list[dict]) -> pd.DataFrame:
 
 
 def indir(dizin: Path = DIZIN, fiyat_getir=_tefas_fiyat_getir, fon_veri: FonVeri | None = None,
-          bekle=time.sleep, yaz=print) -> dict:
+          bekle=time.sleep, yaz=lambda *a: print(*a, flush=True)) -> dict:
     dizin.mkdir(parents=True, exist_ok=True)
     fv = fon_veri or FonVeri()
     gun, tablo = fv.anlik()
