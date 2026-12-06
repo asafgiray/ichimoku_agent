@@ -18,6 +18,19 @@ from hisse_veri import HisseVeri, veri_kesimi                                   
 from tavsiye_kaydi import TavsiyeKaydi                                            # noqa: E402
 
 logging.disable(logging.CRITICAL)
+
+# Ağ bekçisi: testler internetsiz çalışmalı. Gerçek bir HTTP isteği denenirse kaydedilir ve en sonda test düşer
+# (sunucuda TEFAS'a ulaşılabildiği için bu hata PC'de görünmüyordu).
+import urllib.request  # noqa: E402
+AG_ISTEKLERI = []
+
+
+def _ag_yasak(istek, *a, **k):
+    AG_ISTEKLERI.append(getattr(istek, "full_url", istek))
+    raise OSError("testte ağ erişimi yasak")
+
+
+urllib.request.urlopen = _ag_yasak
 SON_GUN = "2026-12-08"            # sentetik verinin son barı (Salı) -> seans içi "yarım" bar
 
 
@@ -118,6 +131,11 @@ def _bot(dizin, saat, bar_getir, metin_cagri=None):
     bot.hisse_veri = HisseVeri(dizin / "hisse", bar_getir, metin, lambda: "url", simdi=saat, bekleme_sn=0)
     bot.tavsiye_kaydi = TavsiyeKaydi(dizin / "t.sqlite", simdi=saat)
     bot.izleme_yolu = dizin / "izleme.json"
+    # Fon kaynağı da sahte: test ASLA gerçek TEFAS'a bağlanmaz ve gerçek data/ klasörüne yazmaz
+    from fon_veri import FonVeri
+    from test_fon import ornek_liste
+    bot.fon_veri = FonVeri(dizin / "fon" / "anlik", lambda: ornek_liste(), bugun=lambda: saat().date(),
+                           fiyat_getir=lambda k: [])
     return bot
 
 
@@ -180,10 +198,6 @@ def test_tek_sembol_ve_hatalar():
     uy = m.index("Uyarılar:")
     assert m.index("Piyasa geneli") > uy > m.index("Gerekçe"), "piyasa uyarısı gerekçe bölümünde değil"
     # /analiz bir TEFAS fon koduna -> fon raporu
-    from fon_veri import FonVeri
-    from test_fon import ornek_liste
-    bot.fon_veri = FonVeri(dizin / "anlik", lambda: ornek_liste(), bugun=lambda: saat.t.date(),
-                           fiyat_getir=lambda k: [])
     f = bot.isle({**M, "text": "/analiz A7"})
     assert "TEFAS fonu" in f and "kural fon-v0.2" in f, f
     print("✓ 5) S&P dışı sembol tek başına çekilir; bilinmeyen sembol net mesaj; SAT'ta zarar-kes yok; "
@@ -213,10 +227,6 @@ def test_izleme_listesi_ve_gunluk_gorev():
     dizin, saat = Path(tempfile.mkdtemp()), Saat()
     bar_getir, _ = sahte_kaynak()
     bot = _bot(dizin, saat, bar_getir)
-    from fon_veri import FonVeri
-    from test_fon import ornek_liste
-    bot.fon_veri = FonVeri(dizin / "anlik", lambda: ornek_liste(), bugun=lambda: saat.t.date(),
-                           fiyat_getir=lambda k: [])
     assert "boş" in bot.isle({**M, "text": "/liste"})
     assert "eklendi" in bot.isle({**M, "text": "/ekle h19"})
     assert "zaten" in bot.isle({**M, "text": "/ekle H19"})
@@ -260,4 +270,6 @@ if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_") and callable(f):
             f()
+    assert not AG_ISTEKLERI, f"Test gerçek ağa çıkmaya çalıştı: {AG_ISTEKLERI}"
+    print("✓ 9) hiçbir test gerçek ağa (TEFAS, GitHub) çıkmadı")
     print("Tüm hisse testleri geçti.")
