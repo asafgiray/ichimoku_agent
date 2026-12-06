@@ -206,7 +206,12 @@ def test_fiyat_olculeri_ve_hata():
     p = puanla(normallestir(ornek_liste())).set_index("kod", drop=False)
     m = rapor(p.loc["A7"], "2026-12-07", {"etiket": "AL", "skor": 6, "hesaplanma": ""}, None)
     assert "alınamadı" in m and "TAVSİYE: AL" in m
-    print("✓ 9) fiyat ölçüleri elle aynı (maks. düşüş −%10); TEFAS fiyatı vermezse rapor yine tavsiye verir")
+    sic = p.loc["A7"].copy()
+    sic["g1a"] = 63.3
+    m2 = rapor(sic, "2026-12-07", {"etiket": "AL", "skor": 6, "hesaplanma": ""}, None)
+    assert "olağandışı yükseliş (+%63)" in m2 and "üst %1" in m2
+    print("✓ 9) fiyat ölçüleri elle aynı (maks. düşüş −%10); TEFAS fiyatı vermezse rapor yine tavsiye verir; "
+          "aylık +%30 üstü sıçramada uyarı")
 
 
 if __name__ == "__main__":

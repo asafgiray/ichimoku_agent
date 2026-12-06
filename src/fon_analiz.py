@@ -160,7 +160,7 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | N
             out.append(f"  {ad}: veri yok (0)")
             continue
         yuzde = s[f"yuzde_{g}"]
-        dilim = f"sınıfında üst %{100 * (1 - yuzde):.0f}" if pd.notna(yuzde) else "sınıf küçük"
+        dilim = (f"sınıfında üst %{max(1, round(100 * (1 - yuzde)))}" if pd.notna(yuzde) else "sınıf küçük")
         ppf_txt = ("para piyasası sınıfı (eşik uygulanmaz)" if s["sinif"] == PPF
                    else f"risksiz eşiğe göre {_y(s[f'ppf_fark_{g}']).strip()} puan")
         out.append(f"  {ad}: {dilim} ({s[f'sira_{g}']:+d}) · {ppf_txt} ({s[f'ppf_{g}']:+d})")
@@ -173,6 +173,14 @@ def rapor(satir: pd.Series, veri_gunu: str, kayit: dict, fiyat: pd.DataFrame | N
                        "alım için trendin yeniden yukarı dönmesini beklemek daha temkinli olur.")
         if kayit["etiket"] == "SAT" and o["ort50_ustu"] is True:
             out.append("  Not: skor zayıf ama fiyat son dönemde 50 günlük ortalamanın üstüne çıkmış; toparlanma başlamış olabilir.")
+    sicrama = max([x for x in (s["g1a"], fiyat_olculeri(fiyat)["d20"] if fiyat is not None and len(fiyat) > 20 else np.nan)
+                   if pd.notna(x)], default=np.nan)
+    if pd.notna(sicrama) and sicrama >= 30:
+        out.append(f"  Dikkat: son 1 ayda olağandışı yükseliş (+%{sicrama:.0f}). Böyle sıçramaların ardından sert geri "
+                   "çekilmeler sık görülür; tek seferde değil parça parça ve küçük tutarla almak daha temkinli.")
+    if s["sinif"] == "Serbest":
+        out.append("  Not: geniş 'Serbest' türü, stratejisi adından anlaşılmıyor; içeriğini Midas'ta 'Fon Detayları'ndan "
+                   "kontrol et. Serbest fonlar nitelikli yatırımcıya yöneliktir; alım şartlarına bak.")
     if risk != "?" and risk >= 6:
         out.append("  Risk 6–7: sert düşüşler olağan; kısa vadeli para için uygun değil.")
     anlam = {"AL": "kendi sınıfında güçlü ve risksiz getiriyi (para piyasası) geçiyor",
